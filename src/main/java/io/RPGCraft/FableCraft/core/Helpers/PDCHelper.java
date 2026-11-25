@@ -65,7 +65,11 @@ public class PDCHelper {
     public static void setNPCPDC(String keyString, Entity npc, Object data) {
       Integer npcId = getCitizensNpcId(npc);
       if (npcId != null) {
-        yamlManager.getInstance().setOption("data", "npc." + npcId + "." + keyString, data);
+        yamlManager manager = yamlManager.getInstance();
+        manager.setOption("data", "npc." + npcId + "." + keyString, data);
+        if (!manager.saveConfig("data")) {
+          RPGCraft.getPlugin().getLogger().severe("Failed to save NPC data for Citizens NPC " + npcId);
+        }
       }
     }
 

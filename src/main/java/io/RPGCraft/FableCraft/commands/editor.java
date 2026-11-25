@@ -21,7 +21,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-import static io.RPGCraft.FableCraft.RPGCraft.Colorize;
 import static io.RPGCraft.FableCraft.RPGCraft.MM;
 
 public class editor implements CommandInterface {
@@ -34,8 +33,7 @@ public class editor implements CommandInterface {
     "enchantments",
     "advancements",
     "mobs",
-    "quests",
-    "yamledit"
+    "quests"
   );
 
   @Override
@@ -57,17 +55,6 @@ public class editor implements CommandInterface {
     }
 
     String editorName = args[0].toLowerCase(Locale.ROOT);
-
-    // yamlEdit is special — it's a toggle, not a GUI
-    if (editorName.equals("yamledit")) {
-      if (!player.hasPermission("rpgcraft.yamlEdit")) {
-        player.sendMessage(yamlGetter.getMessage("messages.editor.yamlEdit.noPermission", player, true));
-        return true;
-      }
-      yamlManager.getInstance().setEditing(!yamlManager.getInstance().getEditing());
-      player.sendMessage(MM(yamlManager.getInstance().getFileConfig("messages").getString("messages.editor.yamlEdit.toggled", "").replace("%value%", String.valueOf(yamlManager.getInstance().getEditing()))));
-      return true;
-    }
 
     // All other editors require the generic editor permission
     if (!player.hasPermission("rpgcraft.editor")) {
@@ -172,6 +159,5 @@ public class editor implements CommandInterface {
     p.sendMessage(yamlGetter.getMessage("messages.editor.help.advancements", p, true));
     p.sendMessage(yamlGetter.getMessage("messages.editor.help.mobs", p, true));
     p.sendMessage(yamlGetter.getMessage("messages.editor.help.quests", p, true));
-    p.sendMessage(yamlGetter.getMessage("messages.editor.help.yamledit", p, true));
   }
 }

@@ -40,6 +40,7 @@ public class CommandManager implements CommandExecutor, TabCompleter {
     for (Class<? extends CommandInterface> clazz : classes) {
       try {
         CommandInterface instance = clazz.getDeclaredConstructor().newInstance();
+        if (!instance.isEnabled()) continue;
 
         String commandToExecute = args[0];
         String[] newArgs = new String[args.length-1];
@@ -74,7 +75,9 @@ public class CommandManager implements CommandExecutor, TabCompleter {
       for (Class<? extends CommandInterface> clazz : classes) {
         try{
           CommandInterface instance = clazz.getDeclaredConstructor().newInstance();
-          commands.add(makeCommandName(instance.getClass().getName()));
+          if (instance.isEnabled()) {
+            commands.add(makeCommandName(instance.getClass().getName()));
+          }
         } catch (InstantiationException | NoSuchMethodException | InvocationTargetException |
                  IllegalAccessException e) {
           throw new RuntimeException(e);
@@ -89,6 +92,7 @@ public class CommandManager implements CommandExecutor, TabCompleter {
       for (Class<? extends CommandInterface> clazz : classes) {
         try {
           CommandInterface instance = clazz.getDeclaredConstructor().newInstance();
+          if (!instance.isEnabled()) continue;
 
           String commandToExecute = args[0];
           String[] newArgs = new String[args.length-1];

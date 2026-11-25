@@ -40,6 +40,7 @@ import io.RPGCraft.FableCraft.core.MobSkillManager;
 import io.RPGCraft.FableCraft.core.PartyManager;
 import io.RPGCraft.FableCraft.core.SpellManager;
 import io.RPGCraft.FableCraft.core.Helpers.lootTableHelper;
+import io.RPGCraft.FableCraft.core.Integrations.BetterHudIntegration;
 import io.RPGCraft.FableCraft.core.MainGUI;
 import io.RPGCraft.FableCraft.core.PlayerLevel.PlayerLevel;
 import io.RPGCraft.FableCraft.core.Stats.Stats;
@@ -77,6 +78,7 @@ public final class RPGCraft extends JavaPlugin {
   public static boolean IsLuckperms = false;
   public static boolean IsCitizen = false;
   public static boolean IsPlaceholderAPI = false;
+  public static boolean IsBetterHud = false;
 
   public static List<String> itemStats = List.of("AttackDamage", "Health", "Regeneration", "Mana", "ManaRegeneration", "Defense", "MovementSpeed");
   public static List<LivingEntity> customMobs = new java.util.ArrayList<>(List.of());
@@ -95,6 +97,12 @@ public final class RPGCraft extends JavaPlugin {
   public void onEnable() {
     if (!yamlManager.getInstance().loadData()) { //don't ever put code in the line before this one otherwise you WILL get errors
       Bukkit.getLogger().severe("Failed to load config!");
+    }
+
+    IsCitizen = doesPluginExist("Citizens");
+    IsBetterHud = doesPluginExist("BetterHud");
+    if (IsBetterHud) {
+      BetterHudIntegration.initialize();
     }
 
     if (yamlManager.getInstance().getFileConfig("config").getBoolean("items.removeDefaultRecipes")) {Bukkit.clearRecipes();} else {Bukkit.resetRecipes();}

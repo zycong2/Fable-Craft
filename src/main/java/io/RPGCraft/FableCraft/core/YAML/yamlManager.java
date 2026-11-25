@@ -53,28 +53,59 @@ public class yamlManager {
     }
 
     public synchronized boolean saveData() {
-        if (!isEditing) {return false;}
         boolean ok = true;
         for (String config : RPGCraft.yamlFiles) {
             cfile = new File(RPGCraft.getPlugin().getDataFolder().getAbsolutePath(), config + ".yml");
             try {
-                getFileConfig(config).save(cfile);
-            } catch (IOException ignored) { ok = false;}
+                YamlConfiguration configuration = getFileConfig(config);
+                if (configuration == null) {
+                  Bukkit.getLogger().severe("Could not find loaded YAML configuration for " + config + ".yml");
+                  ok = false;
+                } else {
+                  configuration.save(cfile);
+                }
+            } catch (IOException e) {
+              Bukkit.getLogger().severe("Failed to save " + cfile.getName() + ": " + e.getMessage());
+              ok = false;
+            }
         }
 
         for (String folder : DBFolders){
           File dbFolder = new File(RPGCraft.getPlugin().getDataFolder().getAbsolutePath(), folder);
           int count = 0;
           for (File config : getAllFiles(dbFolder) ){
-            cfile = new File(dbFolder.getAbsolutePath(), config.getName());
+            YamlConfiguration configuration = getFileConfig(folder, count++);
+            if (configuration == null) {
+              Bukkit.getLogger().severe("Could not find loaded YAML configuration for " + config.getPath());
+              ok = false;
+              continue;
+            }
             try {
-              getFileConfig(folder, count).save(cfile);
-              count++;
-            } catch (IOException ignored) { ok = false;}
+              configuration.save(config);
+            } catch (IOException e) {
+              Bukkit.getLogger().severe("Failed to save " + config.getPath() + ": " + e.getMessage());
+              ok = false;
+            }
           }
         }
 
         return ok;
+    }
+
+    public synchronized boolean saveConfig(String config) {
+      if (!RPGCraft.yamlFiles.contains(config)) return false;
+
+      YamlConfiguration configuration = getFileConfig(config);
+      if (configuration == null) return false;
+
+      File configFile = new File(RPGCraft.getPlugin().getDataFolder(), config + ".yml");
+      try {
+        configuration.save(configFile);
+        return true;
+      } catch (IOException e) {
+        Bukkit.getLogger().severe("Failed to save " + configFile.getName() + ": " + e.getMessage());
+        return false;
+      }
     }
 
     public boolean loadData() {
@@ -252,8 +283,6 @@ public class yamlManager {
               // EDITOR COMMAND
               // ======================================================================
               getFileConfig("messages").addDefault("messages.editor.noPermission", "&cYou don't have permission to access editors!");
-              getFileConfig("messages").addDefault("messages.editor.yamlEdit.noPermission", "&cYou don't have permission to use the YAML editor!");
-              getFileConfig("messages").addDefault("messages.editor.yamlEdit.toggled", "&aYAML editing set to %value%");
               getFileConfig("messages").addDefault("messages.editor.itemdb.noPermission", "&cYou don't have permission to access the ItemDB editor!");
               getFileConfig("messages").addDefault("messages.editor.config.noPermission", "&cYou don't have permission to access the config editor!");
               getFileConfig("messages").addDefault("messages.editor.crafting.noPermission", "&cYou don't have permission to access the crafting editor!");
@@ -273,7 +302,6 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.editor.help.advancements", "  &fadvancements &8- &7Create, edit, and delete achievements");
               getFileConfig("messages").addDefault("messages.editor.help.mobs", "  &fmobs &8- &7Browse and edit custom mobs");
               getFileConfig("messages").addDefault("messages.editor.help.quests", "  &fquests &8- &7View, create, edit, and delete quests");
-              getFileConfig("messages").addDefault("messages.editor.help.yamledit", "  &fyamledit &8- &7Toggle YAML click-to-edit mode");
 
               // ======================================================================
               // NPC COMMANDS

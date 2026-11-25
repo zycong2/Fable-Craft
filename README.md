@@ -1392,7 +1392,6 @@ The `/rpgcraft editor` command provides access to all in-game editors through a 
 | `advancements` | View achievements | `rpgcraft.advancements` |
 | `mobs` | Browse and edit custom mobs | `rpgcraft.mobs` |
 | `quests` | View, create, edit, and delete quests | `rpgcraft.quests` (+ `rpgcraft.questEdit` for editing) |
-| `yamledit` | Toggle YAML click-to-edit mode | `rpgcraft.yamlEdit` |
 
 All editors require `rpgcraft.editor` plus the specific permission listed above. Run `/rpgcraft editor` without arguments to see the help list. Tab completion is supported for editor names.
 
@@ -1459,6 +1458,5 @@ All permissions use the `rpgcraft.*` namespace. Grant `rpgcraft.*` to give all p
 | `rpgcraft.broadcast` | op | Send broadcast messages to all players |
 | `rpgcraft.setStat` | op | Set player stats via `/setStat` |
 | `rpgcraft.debug` | op | Debug commands (view stats memory) |
-| `rpgcraft.yamlEdit` | op | Toggle YAML editing mode |
 | `rpgcraft.editor` | op | Access the unified editor command |
 | `rpgcraft.chat.color` | op | Use color codes in chat messages |

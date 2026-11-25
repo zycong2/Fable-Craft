@@ -25,6 +25,7 @@
     <citizens.version>2.0.35-SNAPSHOT</citizens.version>
     <protocolLibs.version>5.5.0-SNAPSHOT</protocolLibs.version>
     <placeholderAPI.version>2.12.3</placeholderAPI.version>
+    <betterHud.version>2.2.0-SNAPSHOT-449</betterHud.version>
     <lombok.version>1.18.42</lombok.version>
     <manifold.version>2025.1.31</manifold.version>
 
@@ -73,6 +74,11 @@
     <repository>
       <id>dmulloy2-repo</id>
       <url>https://repo.dmulloy2.net/repository/public/</url>
+    </repository>
+
+    <repository>
+      <id>modrinth</id>
+      <url>https://api.modrinth.com/maven</url>
     </repository>
 
   </repositories>
@@ -132,6 +138,14 @@
       <groupId>net.citizensnpcs</groupId>
       <artifactId>citizens-main</artifactId>
       <version>${citizens.version}</version>
+      <scope>provided</scope>
+    </dependency>
+
+    <!-- BetterHud -->
+    <dependency>
+      <groupId>maven.modrinth</groupId>
+      <artifactId>betterhud2</artifactId>
+      <version>${betterHud.version}</version>
       <scope>provided</scope>
     </dependency>
 
