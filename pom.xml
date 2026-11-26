@@ -26,6 +26,7 @@
     <protocolLibs.version>5.5.0-SNAPSHOT</protocolLibs.version>
     <placeholderAPI.version>2.12.3</placeholderAPI.version>
     <betterHud.version>2.2.0-SNAPSHOT-449</betterHud.version>
+    <betterHudApi.version>2.0.0</betterHudApi.version>
     <lombok.version>1.18.42</lombok.version>
     <manifold.version>2025.1.31</manifold.version>
 
@@ -146,6 +147,13 @@
       <groupId>maven.modrinth</groupId>
       <artifactId>betterhud2</artifactId>
       <version>${betterHud.version}</version>
+      <scope>provided</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>io.github.toxicity188</groupId>
+      <artifactId>BetterHud-bukkit-api</artifactId>
+      <version>${betterHudApi.version}</version>
       <scope>provided</scope>
     </dependency>
 

@@ -1,6 +1,7 @@
 package io.RPGCraft.FableCraft.Utils.GUI;
 
 import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.event.inventory.ClickType;
@@ -22,11 +23,13 @@ public class ExampleGUI {
     GUIItem item = new GUIItem(Material.NAME_TAG /*Material is optional*/)
       .name("&7Name (Support <DARK_GRAY>MiniMessage!)")
       .clickEvent(ce -> {
-        ce.player().sendMessage(MM("&eYou don't have to make another Listener you can just decide what you want here"));
+        yamlGetter.sendMessage(ce.player(), "messages.exampleGUI.listenerHint",
+          "&eYou don't have to make another Listener; you can decide what you want here.");
         GUIItem getTheClickedItem = ce.clickedItem();
         ClickType forFilteringRightClickAndLeftClick = ce.clickType();
         if(forFilteringRightClickAndLeftClick.isRightClick()){
-          ce.player().sendMessage(MM("You've right clicked on this name tag!!!"));
+          yamlGetter.sendMessage(ce.player(), "messages.exampleGUI.rightClick",
+            "&eYou right-clicked this name tag!");
         }
       })
       .data(DataComponentTypes.CUSTOM_NAME, MM("This is the new paper DataComponent API this take priority over the normal .name meaning it will override the name if you have 2 of them"));

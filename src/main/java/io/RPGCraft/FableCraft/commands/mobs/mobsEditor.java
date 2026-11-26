@@ -187,7 +187,7 @@ public class mobsEditor implements Listener {
         sessions.put(p.getUniqueId(), new Session(Mode.CHAT_ID, null));
         p.closeInventory();
         p.sendMessage(yamlGetter.getMessage("messages.mobEditor.create.info", p, true));
-        p.sendMessage(MM("<gray>Type <green>cancel<gray> to go back."));
+        yamlGetter.sendMessage(p, "messages.mobEditor.cancelHint", "&7Type &acancel&7 to go back.");
         }
         default -> {
         String key = list.slotToMob.get(slot);
@@ -215,25 +215,28 @@ public class mobsEditor implements Listener {
         if (event.isRightClick()) {
           int size = mobs.getSpawnPoints(key).size();
           if (size > 0 && mobs.removeSpawnPoint(key, size - 1)) {
-            p.sendMessage(MM("<green>Removed spawn point #" + size));
+            yamlGetter.sendMessage(p, "messages.mobEditor.spawnPoint.removed", "&aRemoved spawn point #%count%", Map.of("count", size));
           }
         } else {
           Location l = p.getLocation();
           int count = mobs.addSpawnPoint(key, l);
-          p.sendMessage(MM("<green>Added spawn point #" + count + " at <white>" + l.getBlockX() + ", " + l.getBlockY() + ", " + l.getBlockZ()));
+          yamlGetter.sendMessage(p, "messages.mobEditor.spawnPoint.added",
+            "&aAdded spawn point #%count% at %x%, %y%, %z%",
+            Map.of("count", count, "x", l.getBlockX(), "y", l.getBlockY(), "z", l.getBlockZ()));
         }
         openEditor(p, key); // refresh the counter
       }
       case 33 -> openMobDB(p);
       case 34 -> {
         if (pendingDelete.add(id)) {
-          p.sendMessage(MM("<red>Click <white>Delete Mob <red>again to permanently delete <white>" + key + "<red>."));
+          yamlGetter.sendMessage(p, "messages.mobEditor.delete.confirm",
+            "&cClick &fDelete Mob &cagain to permanently delete &f%mob%&c.", Map.of("mob", key));
         } else {
           pendingDelete.remove(id);
           set(key, null);
           yamlManager.getInstance().saveData();
           mobs.reloadSpawns();
-          p.sendMessage(MM("<green>Deleted mob <white>" + key + "<green>."));
+          yamlGetter.sendMessage(p, "messages.mobEditor.delete.success", "&aDeleted mob &f%mob%&a.", Map.of("mob", key));
           openMobDB(p);
         }
       }
@@ -246,7 +249,7 @@ public class mobsEditor implements Listener {
     sessions.put(p.getUniqueId(), new Session(mode, key));
     p.closeInventory();
     p.sendMessage(yamlGetter.getMessage(infoKey, p, false));
-    p.sendMessage(MM("<gray>Type <green>cancel<gray> to go back."));
+    yamlGetter.sendMessage(p, "messages.mobEditor.cancelHint", "&7Type &acancel&7 to go back.");
   }
 
   // ------------------------------------------------------------------ open/close/quit
@@ -333,7 +336,8 @@ public class mobsEditor implements Listener {
     if (!Double.isFinite(value) || value < min || value > max) {
       // stay in chat mode so they can simply try again
       p.sendMessage(yamlGetter.getMessage("messages.mobEditor." + field + ".fail", p, true));
-      p.sendMessage(MM("<gray>Allowed range: <white>" + min + " - " + max + "<gray>. Type <green>cancel<gray> to go back."));
+      yamlGetter.sendMessage(p, "messages.mobEditor.number.allowedRange",
+        "&7Allowed range: &f%min% - %max%&7. Type &acancel&7 to go back.", Map.of("min", min, "max", max));
       return;
     }
     set(key + "." + field, value);
@@ -359,11 +363,13 @@ public class mobsEditor implements Listener {
   private static void createMob(Player p, String id) {
     // dots would create nested sections in the yml, spaces break commands/tab-complete
     if (!id.matches("[A-Za-z0-9_-]{1,32}")) {
-      p.sendMessage(MM("<red>Use only letters, numbers, - and _ (max 32 characters). Try again or type <green>cancel<red>."));
+      yamlGetter.sendMessage(p, "messages.mobEditor.create.invalidId",
+        "&cUse only letters, numbers, - and _ (max 32 characters). Try again or type &acancel&c.");
       return;
     }
     if (mobs.getMobNames().contains(id)) {
-      p.sendMessage(MM("<red>A mob with that ID already exists. Try another or type <green>cancel<red>."));
+      yamlGetter.sendMessage(p, "messages.mobEditor.create.duplicate",
+        "&cA mob with that ID already exists. Try another or type &acancel&c.");
       return;
     }
     set(id + ".type", "COW");

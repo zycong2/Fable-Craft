@@ -64,6 +64,10 @@ public class GUI implements InventoryHolder {
         player.openInventory(inventory);
     }
 
+    public String getTitle() {
+        return Title;
+    }
+
     public void open(Player player, Integer delay){
         Bukkit.getScheduler().runTaskLater(getPlugin(), new BukkitRunnable() {
             @Override

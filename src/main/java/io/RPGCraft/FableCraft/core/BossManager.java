@@ -3,6 +3,7 @@ package io.RPGCraft.FableCraft.core;
 import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import org.bukkit.*;
 import org.bukkit.boss.BarColor;
@@ -90,7 +91,7 @@ public class BossManager implements Listener {
 
   public void spawnBoss(BossDef def, Location loc, Player summoner) {
     if (currentBoss != null && currentBoss.isValid()) {
-      summoner.sendMessage(Colorize("&cA boss is already active!"));
+      yamlGetter.sendMessage(summoner, "messages.boss.alreadyActive", "&cA boss is already active!", Map.of(), "error");
       return;
     }
 
@@ -139,8 +140,8 @@ public class BossManager implements Listener {
 
     // Notify
     for (Player p : Bukkit.getOnlinePlayers()) {
-      p.sendMessage(Colorize("&c&l⚠ BOSS SPAWNED! ⚠"));
-      p.sendMessage(Colorize("&7" + def.displayName + " has appeared!"));
+      yamlGetter.sendMessage(p, "messages.boss.spawned", "&c&l⚠ BOSS SPAWNED! ⚠");
+      yamlGetter.sendMessage(p, "messages.boss.appeared", "&7%boss% has appeared!", Map.of("boss", def.displayName));
     }
     Bukkit.getWorlds().get(0).playSound(loc, Sound.ENTITY_WITHER_SPAWN, 5.0f, 0.5f);
   }
@@ -150,7 +151,7 @@ public class BossManager implements Listener {
       .filter(b -> b.id.equalsIgnoreCase(id))
       .findFirst().orElse(null);
     if (def == null) {
-      summoner.sendMessage(Colorize("&cUnknown boss: " + id));
+      yamlGetter.sendMessage(summoner, "messages.boss.unknown", "&cUnknown boss: %boss%", Map.of("boss", id), "error");
       return;
     }
     spawnBoss(def, loc, summoner);
@@ -198,13 +199,14 @@ public class BossManager implements Listener {
         default -> "&8#" + rank;
       };
 
-      p.sendMessage(Colorize("&6&l[BOSS DEFEATED!]"));
-      p.sendMessage(Colorize(rankEmoji + " &7You earned &6" + coins + " &7coins!"));
+      yamlGetter.sendMessage(p, "messages.boss.defeated", "&6&l[BOSS DEFEATED!]");
+      yamlGetter.sendMessage(p, "messages.boss.reward", "%rank% &7You earned &6%amount% &7coins!",
+        Map.of("rank", rankEmoji, "amount", coins), "success");
     }
 
     // Broadcast
     for (Player p : Bukkit.getOnlinePlayers()) {
-      p.sendMessage(Colorize("&a&lThe boss has been defeated!"));
+      yamlGetter.sendMessage(p, "messages.boss.defeatedBroadcast", "&a&lThe boss has been defeated!");
     }
 
     currentBoss = null;
@@ -256,9 +258,10 @@ public class BossManager implements Listener {
       lore.add("&7Type: &f" + def.type.name());
       lore.add("&7Health: &c" + (int) def.health);
       lore.add("&7Damage: &4" + (int) def.damage);
-      lore.add("&7Reward: &6" + def.rewardCoins + " coins");
+      lore.add("&7Base reward: &6" + def.rewardCoins + " coins");
+      lore.add("&7Rank placement affects payout");
       lore.add("");
-      lore.add("&eRight-click to summon!");
+      lore.add("&eClick to summon!");
 
       Material egg;
       try {

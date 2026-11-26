@@ -84,10 +84,10 @@ public class MessageCommand {
             sendBlankline(p);
             sendBlankline(p);
             sendBlankline(p);
-            p.sendMessage(MM("<gradient:#ff8480:#ff8670> -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=--=-=-=-=-=-=-=-=-</gradient>"));
+            p.sendMessage(getMessage("messages.broadcast.border", p, true));
             sendBlankline(p);
 
-            p.sendMessage(MM(centerMessage("&c&lʙʀᴏᴀᴅᴄᴀꜱᴛ")));
+            p.sendMessage(getMessage("messages.broadcast.title", p, true));
             if(message.contains("<newline>") || message.contains("<br>")){
               Arrays.stream(message.replace("<nextline>", "<br>").split("<br>")).forEach(s -> p.sendMessage(MM(centerMessage(s))));
             }else {
@@ -96,7 +96,7 @@ public class MessageCommand {
             sendBlankline(p);
 
 
-            p.sendMessage(MM("<gradient:#ff8480:#ff8670> -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=--=-=-=-=-=-=-=-=-</gradient>"));
+            p.sendMessage(getMessage("messages.broadcast.border", p, true));
           });
 
           return Command.SINGLE_SUCCESS;
@@ -161,6 +161,6 @@ public class MessageCommand {
   }
 
   private static void sendBlankline(Entity entity){
-    entity.sendMessage(MM("&7 "));
+    entity.sendMessage(getMessage("messages.broadcast.blankLine", entity instanceof Player player ? player : null, true));
   }
 }

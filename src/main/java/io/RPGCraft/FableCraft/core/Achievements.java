@@ -11,7 +11,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Sound;
 import org.bukkit.UnsafeValues;
 import org.bukkit.advancement.Advancement;
 import org.bukkit.advancement.AdvancementProgress;
@@ -556,14 +555,13 @@ public class Achievements implements Listener {
     }
 
     // Notify
-    p.sendMessage(yamlGetter.getMessage("messages.achievement.unlocked", p, true));
-    p.sendMessage(MM(yamlManager.getInstance().getFileConfig("messages").getString("messages.achievement.unlockedDetail", "").replace("%name%", def.name).replace("%description%", def.description)));
+    yamlGetter.sendMessage(p, "messages.achievement.unlocked", "&6&l[Achievement Unlocked!]", Map.of(), "achievement");
+    yamlGetter.sendMessage(p, "messages.achievement.unlockedDetail", "%name% - %description%",
+      Map.of("name", def.name, "description", def.description));
     if (def.rewardCoins > 0) {
-      p.sendMessage(MM(yamlManager.getInstance().getFileConfig("messages").getString("messages.achievement.reward", "").replace("%amount%", String.valueOf(def.rewardCoins))));
+      yamlGetter.sendMessage(p, "messages.achievement.reward", "&7Reward: &6%amount% coins",
+        Map.of("amount", def.rewardCoins));
     }
-    p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.5f);
-    p.setLevel(1); // brief level display
-    Bukkit.getScheduler().runTaskLater(RPGCraft.getPlugin(), () -> p.setLevel(0), 40L);
 
     // Fire Skript event
     Bukkit.getPluginManager().callEvent(new onAchievementUnlock(p, def.id, def.name));
@@ -710,8 +708,10 @@ public class Achievements implements Listener {
           ConfigurationSection children = treeSection.getConfigurationSection("children");
           if (children != null) childCount = children.getKeys(false).size();
         }
-        // Count total achievements in this tree (root + children)
-        int total = 1 + childCount;
+        // Count configured achievements in this tree (root + children)
+        ConfigurationSection root = treeSection != null
+          ? treeSection.getConfigurationSection("root") : null;
+        int total = (root != null && root.contains("id") ? 1 : 0) + childCount;
 
         gui.setItem(slot, new GUIItem(Material.BOOKSHELF)
           .name("&e&l" + capitalize(treeName))
@@ -723,7 +723,8 @@ public class Achievements implements Listener {
           .clickEvent(ctx -> {
             if (ctx.isRightClick()) {
               p.closeInventory();
-              p.sendMessage(Colorize("&7Enter 'confirm' to delete the &e" + treeName + " &7tree:"));
+              yamlGetter.sendMessage(p, "messages.achievement.delete.confirm",
+                "&7Enter 'confirm' to delete the &e%tree% &7tree:", Map.of("tree", treeName));
               ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
                 String plain = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase();
                 if (plain.equals("confirm")) {
@@ -731,9 +732,10 @@ public class Achievements implements Listener {
                   advConfig.set("trees." + treeName, null);
                   yamlManager.getInstance().saveData();
                   reloadAdvancements();
-                  pl.sendMessage(Colorize("&aDeleted tree &e" + treeName + " &a!"));
+                  yamlGetter.sendMessage(pl, "messages.achievement.delete.success",
+                    "&aDeleted tree &e%tree% &a!", Map.of("tree", treeName));
                 } else {
-                  pl.sendMessage(Colorize("&cDeletion cancelled."));
+                  yamlGetter.sendMessage(pl, "messages.achievement.delete.cancelled", "&cDeletion cancelled.");
                 }
               });
             } else {
@@ -752,21 +754,25 @@ public class Achievements implements Listener {
             "&eClick to create")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the new tree name (e.g., combat, adventure):"));
+        yamlGetter.sendMessage(p, "messages.achievement.tree.createPrompt",
+          "&7Enter the new tree name (e.g., combat, adventure):");
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           String treeName = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase();
           if (treeName.isEmpty() || treeName.contains(" ")) {
-            pl.sendMessage(Colorize("&cInvalid tree name! Use lowercase letters, numbers, and underscores only."));
+            yamlGetter.sendMessage(pl, "messages.achievement.tree.invalidName",
+              "&cInvalid tree name! Use lowercase letters, numbers, and underscores only.");
             return;
           }
           if (advConfig.contains("trees." + treeName)) {
-            pl.sendMessage(Colorize("&cTree &e" + treeName + " &calready exists!"));
+            yamlGetter.sendMessage(pl, "messages.achievement.tree.alreadyExists",
+              "&cTree &e%tree% &calready exists!", Map.of("tree", treeName));
             return;
           }
           yamlManager.getInstance().setEditing(true);
           advConfig.set("trees." + treeName + ".root", new Object());
           yamlManager.getInstance().saveData();
-          pl.sendMessage(Colorize("&aCreated tree &e" + treeName + " &a! Now add a root achievement."));
+          yamlGetter.sendMessage(pl, "messages.achievement.tree.created",
+            "&aCreated tree &e%tree% &a! Now add a root achievement.", Map.of("tree", treeName));
           openTreeEditor(pl, treeName);
         });
       }));
@@ -824,17 +830,19 @@ public class Achievements implements Listener {
         .clickEvent(ctx -> {
           if (ctx.isRightClick()) {
             p.closeInventory();
-            p.sendMessage(Colorize("&7Enter 'confirm' to delete achievement &e" + id + ":"));
+            yamlGetter.sendMessage(p, "messages.achievement.achievementDelete.confirm",
+              "&7Enter 'confirm' to delete achievement &e%id%:", Map.of("id", id));
             ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
               if (io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase().equals("confirm")) {
                 yamlManager.getInstance().setEditing(true);
                 advConfig.set("trees." + treeName + ".root", null);
                 yamlManager.getInstance().saveData();
                 reloadAdvancements();
-                pl.sendMessage(Colorize("&aDeleted achievement &e" + id + " &a!"));
+                yamlGetter.sendMessage(pl, "messages.achievement.achievementDelete.success",
+                  "&aDeleted achievement &e%id% &a!", Map.of("id", id));
                 openTreeEditor(pl, treeName);
               } else {
-                pl.sendMessage(Colorize("&cDeletion cancelled."));
+                yamlGetter.sendMessage(pl, "messages.achievement.delete.cancelled", "&cDeletion cancelled.");
               }
             });
           } else {
@@ -880,17 +888,19 @@ public class Achievements implements Listener {
             .clickEvent(ctx -> {
               if (ctx.isRightClick()) {
                 p.closeInventory();
-                p.sendMessage(Colorize("&7Enter 'confirm' to delete achievement &e" + id + ":"));
+                yamlGetter.sendMessage(p, "messages.achievement.achievementDelete.confirm",
+                  "&7Enter 'confirm' to delete achievement &e%id%:", Map.of("id", id));
                 ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
                   if (io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase().equals("confirm")) {
                     yamlManager.getInstance().setEditing(true);
                     advConfig.set("trees." + treeName + ".children." + childKey, null);
                     yamlManager.getInstance().saveData();
                     reloadAdvancements();
-                    pl.sendMessage(Colorize("&aDeleted achievement &e" + id + " &a!"));
+                    yamlGetter.sendMessage(pl, "messages.achievement.achievementDelete.success",
+                      "&aDeleted achievement &e%id% &a!", Map.of("id", id));
                     openTreeEditor(pl, treeName);
                   } else {
-                    pl.sendMessage(Colorize("&cDeletion cancelled."));
+                    yamlGetter.sendMessage(pl, "messages.achievement.delete.cancelled", "&cDeletion cancelled.");
                   }
                 });
               } else {
@@ -935,12 +945,15 @@ public class Achievements implements Listener {
    * Create a new achievement via chat input, step by step.
    */
   private static void openAchievementCreate(Player p, String treeName, String type) {
-    p.sendMessage(Colorize("&6&l[Achievement Creator]"));
-    p.sendMessage(Colorize("&7Step 1/7: Enter the achievement &fID&7 (e.g., first_kill):"));
+    yamlGetter.sendMessage(p, "messages.achievement.creator.title", "&6&l[Achievement Creator]");
+    yamlGetter.sendMessage(p, "messages.achievement.step.prompt",
+      "&7Step %current%/%total%: %question%", Map.of("current", 1, "total", 7,
+        "question", "Enter the achievement &fID&7 (e.g., first_kill):"));
     ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
       String id = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase();
       if (id.isEmpty() || id.contains(" ")) {
-        pl.sendMessage(Colorize("&cInvalid ID! Use lowercase letters, numbers, and underscores."));
+        yamlGetter.sendMessage(pl, "messages.achievement.creator.invalidId",
+          "&cInvalid ID! Use lowercase letters, numbers, and underscores.");
         return;
       }
       askAchievementName(pl, treeName, type, id);
@@ -948,7 +961,9 @@ public class Achievements implements Listener {
   }
 
   private static void askAchievementName(Player p, String treeName, String type, String id) {
-    p.sendMessage(Colorize("&7Step 2/7: Enter the display &fname&7 (supports & color codes, e.g., &c&lFirst Blood):"));
+    yamlGetter.sendMessage(p, "messages.achievement.step.prompt",
+      "&7Step %current%/%total%: %question%", Map.of("current", 2, "total", 7,
+        "question", "Enter the display &fname&7 (supports & color codes, e.g., &c&lFirst Blood):"));
     ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
       String name = io.RPGCraft.FableCraft.RPGCraft.deMM(msg).toString();
       askAchievementDescription(pl, treeName, type, id, name);
@@ -956,7 +971,9 @@ public class Achievements implements Listener {
   }
 
   private static void askAchievementDescription(Player p, String treeName, String type, String id, String name) {
-    p.sendMessage(Colorize("&7Step 3/7: Enter the &fdescription&7:"));
+    yamlGetter.sendMessage(p, "messages.achievement.step.prompt",
+      "&7Step %current%/%total%: %question%", Map.of("current", 3, "total", 7,
+        "question", "Enter the &fdescription&7:"));
     ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
       String description = io.RPGCraft.FableCraft.RPGCraft.deMM(msg).toString();
       askAchievementIcon(pl, treeName, type, id, name, description);
@@ -964,12 +981,15 @@ public class Achievements implements Listener {
   }
 
   private static void askAchievementIcon(Player p, String treeName, String type, String id, String name, String description) {
-    p.sendMessage(Colorize("&7Step 4/7: Enter the &ficon material&7 (e.g., IRON_SWORD):"));
+    yamlGetter.sendMessage(p, "messages.achievement.step.prompt",
+      "&7Step %current%/%total%: %question%", Map.of("current", 4, "total", 7,
+        "question", "Enter the &ficon material&7 (e.g., IRON_SWORD):"));
     ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
       String iconName = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toUpperCase();
       Material icon = Material.matchMaterial(iconName);
       if (icon == null || icon == Material.AIR) {
-        pl.sendMessage(Colorize("&cInvalid material! Defaulting to PAPER."));
+        yamlGetter.sendMessage(pl, "messages.achievement.creator.invalidIcon",
+          "&cInvalid material! Defaulting to PAPER.");
         icon = Material.PAPER;
       }
       askAchievementReward(pl, treeName, type, id, name, description, icon);
@@ -977,24 +997,30 @@ public class Achievements implements Listener {
   }
 
   private static void askAchievementReward(Player p, String treeName, String type, String id, String name, String description, Material icon) {
-    p.sendMessage(Colorize("&7Step 5/7: Enter the &fcoin reward&7 (0 for none):"));
+    yamlGetter.sendMessage(p, "messages.achievement.step.prompt",
+      "&7Step %current%/%total%: %question%", Map.of("current", 5, "total", 7,
+        "question", "Enter the &fcoin reward&7 (0 for none):"));
     ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
       try {
         int reward = Integer.parseInt(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim());
         askAchievementFrame(pl, treeName, type, id, name, description, icon, reward);
       } catch (NumberFormatException e) {
-        pl.sendMessage(Colorize("&cInvalid number! Defaulting to 0."));
+        yamlGetter.sendMessage(pl, "messages.achievement.creator.invalidReward",
+          "&cInvalid number! Defaulting to 0.");
         askAchievementFrame(pl, treeName, type, id, name, description, icon, 0);
       }
     });
   }
 
   private static void askAchievementFrame(Player p, String treeName, String type, String id, String name, String description, Material icon, int reward) {
-    p.sendMessage(Colorize("&7Step 6/7: Enter the &fframe type&7 (task, goal, challenge):"));
+    yamlGetter.sendMessage(p, "messages.achievement.step.prompt",
+      "&7Step %current%/%total%: %question%", Map.of("current", 6, "total", 7,
+        "question", "Enter the &fframe type&7 (task, goal, challenge):"));
     ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
       String frame = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase();
       if (!frame.equals("task") && !frame.equals("goal") && !frame.equals("challenge")) {
-        pl.sendMessage(Colorize("&cInvalid frame! Defaulting to task."));
+        yamlGetter.sendMessage(pl, "messages.achievement.creator.invalidFrame",
+          "&cInvalid frame! Defaulting to task.");
         frame = "task";
       }
       if ("root".equals(type)) {
@@ -1006,14 +1032,17 @@ public class Achievements implements Listener {
   }
 
   private static void askRootBackground(Player p, String treeName, String id, String name, String description, Material icon, int reward, String frame) {
-    p.sendMessage(Colorize("&7Step 7/7: Enter the &ftab background material&7 (e.g., REDSTONE_BLOCK, or 'none'):"));
+    yamlGetter.sendMessage(p, "messages.achievement.step.prompt",
+      "&7Step %current%/%total%: %question%", Map.of("current", 7, "total", 7,
+        "question", "Enter the &ftab background material&7 (e.g., REDSTONE_BLOCK, or 'none'):"));
     ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
       String bgInput = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toUpperCase();
       Material background = null;
       if (!bgInput.equals("NONE") && !bgInput.isEmpty()) {
         background = Material.matchMaterial(bgInput);
         if (background == null || background == Material.AIR) {
-          pl.sendMessage(Colorize("&cInvalid material! Skipping background."));
+          yamlGetter.sendMessage(pl, "messages.achievement.creator.invalidBackground",
+            "&cInvalid material! Skipping background.");
         }
       }
       saveNewAchievement(pl, treeName, "root", id, name, description, icon, background, reward, frame, null);
@@ -1021,7 +1050,9 @@ public class Achievements implements Listener {
   }
 
   private static void askChildParent(Player p, String treeName, String id, String name, String description, Material icon, int reward, String frame) {
-    p.sendMessage(Colorize("&7Step 7/7: Enter the &fparent achievement ID&7 (the ID this child connects to):"));
+    yamlGetter.sendMessage(p, "messages.achievement.step.prompt",
+      "&7Step %current%/%total%: %question%", Map.of("current", 7, "total", 7,
+        "question", "Enter the &fparent achievement ID&7 (the ID this child connects to):"));
     ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
       String parent = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase();
       saveNewAchievement(pl, treeName, "child", id, name, description, icon, null, reward, frame, parent);
@@ -1054,7 +1085,8 @@ public class Achievements implements Listener {
 
     yamlManager.getInstance().saveData();
     reloadAdvancements();
-    p.sendMessage(Colorize("&aAchievement &e" + id + " &acreated successfully!"));
+    yamlGetter.sendMessage(p, "messages.achievement.created",
+      "&aAchievement &e%id% &acreated!", Map.of("id", id));
     openTreeEditor(p, treeName);
   }
 
@@ -1066,7 +1098,7 @@ public class Achievements implements Listener {
     YamlConfiguration advConfig = yamlManager.getInstance().getFileConfig("advancements");
     ConfigurationSection section = advConfig.getConfigurationSection("trees." + treeName + "." + configPath);
     if (section == null) {
-      p.sendMessage(Colorize("&cAchievement not found!"));
+      yamlGetter.sendMessage(p, "messages.achievement.notFound", "&cAchievement not found!");
       openTreeEditor(p, treeName);
       return;
     }
@@ -1082,13 +1114,14 @@ public class Achievements implements Listener {
             "&eClick to change")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the new name (supports & color codes):"));
+        yamlGetter.sendMessage(p, "messages.achievement.edit.prompt", "&7Enter the new %property%:",
+          Map.of("property", "name (supports & color codes)"));
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           yamlManager.getInstance().setEditing(true);
           advConfig.set("trees." + treeName + "." + configPath + ".name", io.RPGCraft.FableCraft.RPGCraft.deMM(msg).toString());
           yamlManager.getInstance().saveData();
           reloadAdvancements();
-          pl.sendMessage(Colorize("&aName updated!"));
+          yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
           openAchievementEdit(pl, treeName, configPath, id);
         });
       }));
@@ -1102,13 +1135,14 @@ public class Achievements implements Listener {
             "&eClick to change")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the new description:"));
+        yamlGetter.sendMessage(p, "messages.achievement.edit.prompt", "&7Enter the new %property%:",
+          Map.of("property", "description"));
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           yamlManager.getInstance().setEditing(true);
           advConfig.set("trees." + treeName + "." + configPath + ".description", io.RPGCraft.FableCraft.RPGCraft.deMM(msg).toString());
           yamlManager.getInstance().saveData();
           reloadAdvancements();
-          pl.sendMessage(Colorize("&aDescription updated!"));
+          yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
           openAchievementEdit(pl, treeName, configPath, id);
         });
       }));
@@ -1122,19 +1156,20 @@ public class Achievements implements Listener {
             "&eClick to change")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the new icon material (e.g., IRON_SWORD):"));
+        yamlGetter.sendMessage(p, "messages.achievement.edit.prompt", "&7Enter the new %property%:",
+          Map.of("property", "icon material (e.g., IRON_SWORD)"));
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           String iconName = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toUpperCase();
           Material m = Material.matchMaterial(iconName);
           if (m == null || m == Material.AIR) {
-            pl.sendMessage(Colorize("&cInvalid material!"));
+            yamlGetter.sendMessage(pl, "messages.achievement.edit.invalidMaterial", "&cInvalid material!");
             return;
           }
           yamlManager.getInstance().setEditing(true);
           advConfig.set("trees." + treeName + "." + configPath + ".icon", m.getKey().getKey().toUpperCase());
           yamlManager.getInstance().saveData();
           reloadAdvancements();
-          pl.sendMessage(Colorize("&aIcon updated!"));
+          yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
           openAchievementEdit(pl, treeName, configPath, id);
         });
       }));
@@ -1148,7 +1183,8 @@ public class Achievements implements Listener {
             "&eClick to change")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the new coin reward amount:"));
+        yamlGetter.sendMessage(p, "messages.achievement.edit.prompt", "&7Enter the new %property%:",
+          Map.of("property", "coin reward amount"));
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           try {
             int value = Integer.parseInt(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim());
@@ -1156,10 +1192,10 @@ public class Achievements implements Listener {
             advConfig.set("trees." + treeName + "." + configPath + ".rewardCoins", value);
             yamlManager.getInstance().saveData();
             reloadAdvancements();
-            pl.sendMessage(Colorize("&aReward updated!"));
+            yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
             openAchievementEdit(pl, treeName, configPath, id);
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid number!"));
+            yamlGetter.sendMessage(pl, "messages.achievement.edit.invalidNumber", "&cInvalid number!");
           }
         });
       }));
@@ -1174,18 +1210,19 @@ public class Achievements implements Listener {
             "&eClick to change")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the frame type (task, goal, challenge):"));
+        yamlGetter.sendMessage(p, "messages.achievement.edit.prompt", "&7Enter the new %property%:",
+          Map.of("property", "frame type (task, goal, challenge)"));
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           String newFrame = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase();
           if (!newFrame.equals("task") && !newFrame.equals("goal") && !newFrame.equals("challenge")) {
-            pl.sendMessage(Colorize("&cInvalid frame type!"));
+            yamlGetter.sendMessage(pl, "messages.achievement.edit.invalidFrame", "&cInvalid frame type!");
             return;
           }
           yamlManager.getInstance().setEditing(true);
           advConfig.set("trees." + treeName + "." + configPath + ".frame", newFrame);
           yamlManager.getInstance().saveData();
           reloadAdvancements();
-          pl.sendMessage(Colorize("&aFrame updated!"));
+          yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
           openAchievementEdit(pl, treeName, configPath, id);
         });
       }));
@@ -1208,23 +1245,24 @@ public class Achievements implements Listener {
             advConfig.set("trees." + treeName + "." + configPath + ".background", null);
             yamlManager.getInstance().saveData();
             reloadAdvancements();
-            p.sendMessage(Colorize("&aBackground removed!"));
+            yamlGetter.sendMessage(p, "messages.achievement.edit.backgroundRemoved", "&aBackground removed!");
             openAchievementEdit(p, treeName, configPath, id);
           } else {
             p.closeInventory();
-            p.sendMessage(Colorize("&7Enter the background material (e.g., REDSTONE_BLOCK):"));
+            yamlGetter.sendMessage(p, "messages.achievement.edit.prompt", "&7Enter the new %property%:",
+              Map.of("property", "background material (e.g., REDSTONE_BLOCK)"));
             ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
               String bgName = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toUpperCase();
               Material m = Material.matchMaterial(bgName);
               if (m == null || m == Material.AIR) {
-                pl.sendMessage(Colorize("&cInvalid material!"));
+                yamlGetter.sendMessage(pl, "messages.achievement.edit.invalidMaterial", "&cInvalid material!");
                 return;
               }
               yamlManager.getInstance().setEditing(true);
               advConfig.set("trees." + treeName + "." + configPath + ".background", m.getKey().getKey().toUpperCase());
               yamlManager.getInstance().saveData();
               reloadAdvancements();
-              pl.sendMessage(Colorize("&aBackground updated!"));
+              yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
               openAchievementEdit(pl, treeName, configPath, id);
             });
           }
@@ -1241,14 +1279,15 @@ public class Achievements implements Listener {
               "&eClick to change")
         .clickEvent(ctx -> {
           p.closeInventory();
-          p.sendMessage(Colorize("&7Enter the parent achievement ID:"));
+          yamlGetter.sendMessage(p, "messages.achievement.edit.prompt", "&7Enter the new %property%:",
+            Map.of("property", "parent achievement ID"));
           ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
             String newParent = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase();
             yamlManager.getInstance().setEditing(true);
             advConfig.set("trees." + treeName + "." + configPath + ".parent", newParent);
             yamlManager.getInstance().saveData();
             reloadAdvancements();
-            pl.sendMessage(Colorize("&aParent updated!"));
+            yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
             openAchievementEdit(pl, treeName, configPath, id);
           });
         }));
@@ -1324,7 +1363,7 @@ public class Achievements implements Listener {
 
         Material icon = getTriggerMaterial(type);
         gui.setItem(slot, new GUIItem(icon)
-          .name("&f" + capitalize(type) + " Trigger")
+          .name("&f" + formatTriggerType(type) + " Trigger")
           .lore("&7Type: &f" + type,
                 "&7Required count: &f" + count,
                 "",
@@ -1336,26 +1375,29 @@ public class Achievements implements Listener {
               yamlManager.getInstance().setEditing(true);
               advConfig.set(base + "." + triggerKey, null);
               yamlManager.getInstance().saveData();
-              p.sendMessage(Colorize("&aDeleted &f" + type + " &atrigger!"));
+              yamlGetter.sendMessage(p, "messages.achievement.triggers.deleted",
+                "&aTrigger &e%type% &edeleted!", Map.of("type", type));
               openTriggersEditor(p, treeName, configPath, id);
             } else {
               // Edit count
               p.closeInventory();
-              p.sendMessage(Colorize("&7Enter the new count for &f" + type + " &7trigger (current: " + count + "):"));
+              yamlGetter.sendMessage(p, "messages.achievement.triggers.editPrompt",
+                "&7Enter the new count for %type% trigger:", Map.of("type", type));
               ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
                 try {
                   int newCount = Integer.parseInt(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim());
                   if (newCount < 1) {
-                    pl.sendMessage(Colorize("&cCount must be at least 1!"));
+                    yamlGetter.sendMessage(pl, "messages.achievement.triggers.invalidCount", "&cCount must be at least 1!");
                     return;
                   }
                   yamlManager.getInstance().setEditing(true);
                   advConfig.set(base + "." + triggerKey + ".count", newCount);
                   yamlManager.getInstance().saveData();
-                  pl.sendMessage(Colorize("&aTrigger count updated to &f" + newCount + " &a!"));
+                  yamlGetter.sendMessage(pl, "messages.achievement.triggers.updated",
+                    "&aTrigger &e%type% &aupdated to count %count%!", Map.of("type", type, "count", newCount));
                   openTriggersEditor(pl, treeName, configPath, id);
                 } catch (NumberFormatException e) {
-                  pl.sendMessage(Colorize("&cInvalid number!"));
+                  yamlGetter.sendMessage(pl, "messages.achievement.triggers.invalidNumber", "&cInvalid number!");
                 }
               });
             }
@@ -1375,25 +1417,29 @@ public class Achievements implements Listener {
             "&eClick to add")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the trigger type (kill, mine, craft, fish, levelUp, death, join, money):"));
+        yamlGetter.sendMessage(p, "messages.achievement.triggers.addPrompt",
+          "&7Enter the trigger type (kill, mine, craft, fish, levelUp, death, join, money):");
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           String type = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase();
-          List<String> validTypes = List.of("kill", "mine", "craft", "fish", "levelUp", "death", "join", "money");
+          List<String> validTypes = List.of("kill", "mine", "craft", "fish", "levelup", "death", "join", "money");
           if (!validTypes.contains(type)) {
-            pl.sendMessage(Colorize("&cInvalid trigger type! Valid: " + String.join(", ", validTypes)));
+            yamlGetter.sendMessage(pl, "messages.achievement.triggers.invalid",
+              "&cInvalid trigger type! Valid: %types%", Map.of("types", String.join(", ", validTypes)));
             return;
           }
           // Check for duplicate trigger type
           if (advConfig.contains(base + "." + type)) {
-            pl.sendMessage(Colorize("&cA &f" + type + " &ctrigger already exists for this achievement!"));
+            yamlGetter.sendMessage(pl, "messages.achievement.triggers.duplicate",
+              "&cA &f%type% &ctrigger already exists for this achievement!", Map.of("type", type));
             return;
           }
-          pl.sendMessage(Colorize("&7Enter the required count (how many times the action must occur):"));
+          yamlGetter.sendMessage(pl, "messages.achievement.triggers.countPrompt",
+            "&7Enter the count for %type% trigger:", Map.of("type", type));
           ChatInputManager.waitForNextMessage(pl, (player, countMsg) -> {
             try {
               int count = Integer.parseInt(io.RPGCraft.FableCraft.RPGCraft.plaintext(countMsg).toString().trim());
               if (count < 1) {
-                player.sendMessage(Colorize("&cCount must be at least 1!"));
+                yamlGetter.sendMessage(player, "messages.achievement.triggers.invalidCount", "&cCount must be at least 1!");
                 return;
               }
               yamlManager.getInstance().setEditing(true);
@@ -1401,10 +1447,11 @@ public class Achievements implements Listener {
               advConfig.set(base + "." + type + ".count", count);
               yamlManager.getInstance().saveData();
               reloadAdvancements();
-              player.sendMessage(Colorize("&aAdded &f" + type + " &atrigger with count &f" + count + " &a!"));
+              yamlGetter.sendMessage(player, "messages.achievement.triggers.added",
+                "&aTrigger &e%type% &aadded with count %count%!", Map.of("type", type, "count", count));
               openTriggersEditor(player, treeName, configPath, id);
             } catch (NumberFormatException e) {
-              player.sendMessage(Colorize("&cInvalid number!"));
+              yamlGetter.sendMessage(player, "messages.achievement.triggers.invalidNumber", "&cInvalid number!");
             }
           });
         });
@@ -1437,7 +1484,7 @@ public class Achievements implements Listener {
       case "mine" -> Material.IRON_PICKAXE;
       case "craft" -> Material.CRAFTING_TABLE;
       case "fish" -> Material.FISHING_ROD;
-      case "levelUp" -> Material.EXPERIENCE_BOTTLE;
+      case "levelup" -> Material.EXPERIENCE_BOTTLE;
       case "death" -> Material.TOTEM_OF_UNDYING;
       case "join" -> Material.ENDER_PEARL;
       case "money" -> Material.GOLD_INGOT;
@@ -1508,6 +1555,11 @@ public class Achievements implements Listener {
   private static String capitalize(String s) {
     if (s == null || s.isEmpty()) return s;
     return s.substring(0, 1).toUpperCase() + s.substring(1);
+  }
+
+  private static String formatTriggerType(String type) {
+    if ("levelup".equalsIgnoreCase(type)) return "Level Up";
+    return capitalize(type);
   }
 
   private static Material getMaterialFromConfig(org.bukkit.configuration.ConfigurationSection section, String key, String defaultName) {

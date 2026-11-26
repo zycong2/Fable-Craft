@@ -4,6 +4,7 @@ import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
 import io.RPGCraft.FableCraft.core.Stats.Stats;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -199,7 +200,8 @@ public class CraftingStations implements Listener {
   public static void openStationGUI(Player p, String stationId) {
     StationDef station = getStation(stationId);
     if (station == null) {
-      p.sendMessage(Colorize("&cUnknown crafting station: " + stationId));
+      yamlGetter.sendMessage(p, "messages.crafting.unknownStation", "&cUnknown crafting station: %station%",
+        Map.of("station", stationId), "error");
       return;
     }
 
@@ -211,18 +213,21 @@ public class CraftingStations implements Listener {
 
       GUIItem item = new GUIItem()
         .material(recipe.result)
-        .name(displayName);
-
-      if (recipe.resultLore != null && !recipe.resultLore.isEmpty()) {
-        item.lore(Colorize(recipe.resultLore));
-      }
+        .name(displayName)
+        .amount(recipe.resultAmount);
 
       List<String> lore = new ArrayList<>();
+
+      if (recipe.resultLore != null && !recipe.resultLore.isEmpty()) {
+        lore.addAll(recipe.resultLore);
+        lore.add("");
+      }
 
       // Show ingredients
       lore.add("&7Ingredients:");
       for (Map.Entry<String, Material> entry : recipe.ingredients.entrySet()) {
-        lore.add("&7  &f" + entry.getValue().name().replace("_", " "));
+        lore.add("&7  &f" + getIngredientAmount(recipe, entry.getKey())
+          + "x " + entry.getValue().name().replace("_", " "));
       }
 
       // Show requirements
@@ -234,7 +239,7 @@ public class CraftingStations implements Listener {
       }
 
       lore.add("");
-      lore.add("&eLeft-click to craft");
+      lore.add("&eClick to craft");
 
       // Append recipe info lore to existing lore
       item.lore(lore);
@@ -263,7 +268,8 @@ public class CraftingStations implements Listener {
       String combatStr = io.RPGCraft.FableCraft.core.Helpers.PDCHelper.getPlayerPDC("combat", p);
       int combatLevel = combatStr != null ? Integer.parseInt(combatStr) : 0;
       if (combatLevel < recipe.requiredCombatLevel) {
-        p.sendMessage(Colorize("&cYou need Combat Level " + recipe.requiredCombatLevel + " to craft this!"));
+        yamlGetter.sendMessage(p, "messages.crafting.combatLevelRequired", "&cYou need Combat Level %level% to craft this!",
+          Map.of("level", recipe.requiredCombatLevel), "error");
         return;
       }
     }
@@ -271,7 +277,8 @@ public class CraftingStations implements Listener {
     if (recipe.requiredCoins > 0) {
       int money = io.RPGCraft.FableCraft.Utils.money.moneyManager.getMoney(p);
       if (money < recipe.requiredCoins) {
-        p.sendMessage(Colorize("&cYou need " + recipe.requiredCoins + " coins to craft this!"));
+        yamlGetter.sendMessage(p, "messages.crafting.coinsRequired", "&cYou need %amount% coins to craft this!",
+          Map.of("amount", recipe.requiredCoins), "error");
         return;
       }
     }
@@ -280,25 +287,11 @@ public class CraftingStations implements Listener {
     for (Map.Entry<String, Material> entry : recipe.ingredients.entrySet()) {
       Material mat = entry.getValue();
       int count = countInInventory(p, mat);
-
-      // Count how many times this material appears in the pattern
-      int required = 1;
-      if (recipe.isShaped) {
-        for (String row : recipe.pattern) {
-          for (char c : row.toCharArray()) {
-            if (String.valueOf(c).equals(entry.getKey())) {
-              required++;
-            }
-          }
-        }
-        required--; // We counted one extra
-      } else {
-        // For shapeless, just count 1 per ingredient entry
-        required = 1;
-      }
+      int required = getIngredientAmount(recipe, entry.getKey());
 
       if (count < required) {
-        p.sendMessage(Colorize("&cYou need " + required + "x " + mat.name().replace("_", " ") + "!"));
+        yamlGetter.sendMessage(p, "messages.crafting.ingredientRequired", "&cYou need %amount%x %item%!",
+          Map.of("amount", required, "item", mat.name().replace("_", " ")), "error");
         return;
       }
     }
@@ -306,20 +299,7 @@ public class CraftingStations implements Listener {
     // Remove ingredients
     for (Map.Entry<String, Material> entry : recipe.ingredients.entrySet()) {
       Material mat = entry.getValue();
-      int required = 1;
-
-      if (recipe.isShaped) {
-        for (String row : recipe.pattern) {
-          for (char c : row.toCharArray()) {
-            if (String.valueOf(c).equals(entry.getKey())) {
-              required++;
-            }
-          }
-        }
-        required--;
-      }
-
-      removeFromInventory(p, mat, required);
+      removeFromInventory(p, mat, getIngredientAmount(recipe, entry.getKey()));
     }
 
     // Deduct coins
@@ -329,9 +309,11 @@ public class CraftingStations implements Listener {
 
     // Give result
     ItemStack result = new ItemStack(recipe.result, recipe.resultAmount);
-    if (recipe.resultName != null) {
+    if (recipe.resultName != null || !recipe.resultLore.isEmpty()) {
       ItemMeta meta = result.getItemMeta();
-      meta.setDisplayName(Colorize(recipe.resultName));
+      if (recipe.resultName != null) {
+        meta.setDisplayName(Colorize(recipe.resultName));
+      }
       if (!recipe.resultLore.isEmpty()) {
         meta.setLore(Colorize(recipe.resultLore));
       }
@@ -345,7 +327,8 @@ public class CraftingStations implements Listener {
       p.getWorld().dropItemNaturally(p.getLocation(), rest);
     }
 
-    p.sendMessage(Colorize("&aSuccessfully crafted " + (recipe.resultName != null ? recipe.resultName : recipe.result.name()) + "!"));
+    yamlGetter.sendMessage(p, "messages.crafting.success", "&aSuccessfully crafted %item%!",
+      Map.of("item", recipe.resultName != null ? recipe.resultName : recipe.result.name()), "success");
 
     // Reopen the GUI
     openStationGUI(p, station.id);
@@ -359,6 +342,20 @@ public class CraftingStations implements Listener {
       }
     }
     return count;
+  }
+
+  private static int getIngredientAmount(RecipeDef recipe, String ingredientKey) {
+    if (!recipe.isShaped) return 1;
+
+    int amount = 0;
+    for (String row : recipe.pattern) {
+      for (char ingredient : row.toCharArray()) {
+        if (String.valueOf(ingredient).equals(ingredientKey)) {
+          amount++;
+        }
+      }
+    }
+    return amount;
   }
 
   private static void removeFromInventory(Player p, Material material, int amount) {

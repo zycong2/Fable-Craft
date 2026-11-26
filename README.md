@@ -798,7 +798,7 @@ Run `/rpgcraft editor quests` to open the quest editor (requires `rpgcraft.quest
 **GUI Features (Player View):**
 - The main quests GUI shows only **active quests** with step progress and completion requirements
 - The inventory size **scales** with the number of active quests
-- Click an active quest to disband it
+- Left-click an active quest to select it for tracking; right-click to disband it
 - A **Completed Quests** button at the bottom left opens a separate view of completed quests
 - The completed quests view has a **Back** button to return to active quests
 - Color-coded icons: emerald (active), lime dye (completed)
@@ -953,7 +953,7 @@ Integrate Fable Craft with Skript scripts. All Skript elements are automatically
 |-------|-------------|-----------|
 | `on quest start` | Quest started | `event-player`, `event-quest` |
 | `on quest complete` | Quest completed | `event-player`, `event-quest` |
-| `on quest update` | Quest objective updated | `event-player`, `event-quest`, `event-location` |
+| `on quest update` | Quest objective updated or a quest selected for tracking | `event-player`, `event-quest`, `event-location` |
 | `on achievement unlock` | Achievement unlocked | `event-player`, `event-achievement` |
 | `on player level up` | Player level increased | `event-player`, `event-newlevel` |
 | `on party join` | Player joined a party | `event-player`, `event-party` |

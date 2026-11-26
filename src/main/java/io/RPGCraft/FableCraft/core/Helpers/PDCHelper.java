@@ -17,6 +17,10 @@ import org.bukkit.persistence.PersistentDataType;
 public class PDCHelper {
     public static void setPlayerPDC(String keyString, Player p, String data) {
         NamespacedKey key = new NamespacedKey(RPGCraft.getPlugin(), keyString);
+        if (data == null) {
+            p.getPersistentDataContainer().remove(key);
+            return;
+        }
         p.getPersistentDataContainer().set(key, PersistentDataType.STRING, data);
     }
 

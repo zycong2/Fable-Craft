@@ -28,6 +28,7 @@ import io.RPGCraft.FableCraft.Utils.commandHelper.CommandInterface;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import static io.RPGCraft.FableCraft.RPGCraft.DBFileConfiguration;
@@ -67,7 +68,8 @@ public class lootTableHelper implements Listener, CommandInterface{
         } else if (args[0].equals("getLootTable")){
             Block block = p.getTargetBlock(null, 10);
             if (PDCHelper.getBlockPDC("lootTable", block) != null){
-                p.sendMessage("This block has loot table " + PDCHelper.getBlockPDC("lootTable", block));
+                yamlGetter.sendMessage(p, "messages.lootTable.exists", "&7This block has loot table &e%table%",
+                  Map.of("table", PDCHelper.getBlockPDC("lootTable", block)));
             } else {
                 p.sendMessage(yamlGetter.getMessage("messages.error.noLootTable", null, true));
             }

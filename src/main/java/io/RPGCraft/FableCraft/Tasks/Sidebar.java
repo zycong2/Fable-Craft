@@ -83,10 +83,9 @@ public class Sidebar implements Runnable {
 
   private String resolvePlaceholders(String text, Player p) {
     // First, resolve quest-specific placeholders manually (not in the registry)
-    List<String> activeQuests = questManager.getActiveQuests(p);
+    String currentQuest = questManager.getSelectedQuest(p);
 
-    if (!activeQuests.isEmpty()) {
-      String currentQuest = activeQuests.get(0);
+    if (currentQuest != null) {
       int currentStep = questManager.getStep(p, currentQuest);
 
       Object questNameObj = questManager.questOption(currentQuest, "name");

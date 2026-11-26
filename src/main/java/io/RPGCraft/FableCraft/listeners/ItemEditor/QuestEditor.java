@@ -5,6 +5,7 @@ import io.RPGCraft.FableCraft.Utils.ChatInputManager;
 import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
 import io.RPGCraft.FableCraft.commands.quest.questManager;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
@@ -124,7 +125,7 @@ public class QuestEditor {
         yamlManager.getInstance().setEditing(true);
         yamlManager.getInstance().loadData();
         questManager.reloadQuests();
-        ce.player().sendMessage(Colorize("&aQuests reloaded!"));
+        sendQuestEditorMessage(ce.player(), "reloadSuccess", "&aQuests reloaded!");
         ce.player().closeInventory();
         makeQuestBrowser().open(ce.player());
       }));
@@ -144,13 +145,13 @@ public class QuestEditor {
   public static void openQuestEditor(Player p, String npc, String qId) {
     YamlConfiguration file = yamlManager.getInstance().getFileConfig("quests");
     if (file == null) {
-      p.sendMessage(Colorize("&cQuests file not found!"));
+      sendQuestEditorMessage(p, "fileNotFound", "&cQuests file not found!");
       return;
     }
 
     String base = npc + ".quest." + qId;
     if (!file.contains(base + ".name") && !file.contains(base + ".steps")) {
-      p.sendMessage(Colorize("&cQuest not found!"));
+      sendQuestEditorMessage(p, "notFound", "&cQuest not found!");
       return;
     }
 
@@ -175,44 +176,44 @@ public class QuestEditor {
 
     // Row 1: Basic properties
     gui.setItem(9, button("&aDisplay Name", Material.NAME_TAG, "Rename the quest.",
-      player -> startInput(player, "Enter the quest name (color codes allowed):", npc, qId, "name",
+      player -> startInput(player, "input.namePrompt", "Enter the quest name (color codes allowed):", npc, qId, "name",
         (pl, n, q, in) -> setAndReopen(pl, n, q, "name", deMM(in), "Display name"))));
 
     gui.setItem(10, button("&7NPC", Material.PLAYER_HEAD, "Change which NPC offers this quest.",
-      player -> startInput(player, "Enter the NPC name (no dots):", npc, qId, "npc",
+      player -> startInput(player, "input.npcPrompt", "Enter the NPC name (no dots):", npc, qId, "npc",
         (pl, n, q, in) -> renameQuestNpc(pl, n, q, in))));
 
     gui.setItem(11, button("&bOrder", Material.CLOCK, "Set the quest order (lower = first).",
-      player -> startInput(player, "Enter the order number (0 = file order):", npc, qId, "order",
+      player -> startInput(player, "input.orderPrompt", "Enter the order number (0 = file order):", npc, qId, "order",
         (pl, n, q, in) -> {
           try {
             int val = parseInt(plaintext(in).trim(), 0);
             setAndReopen(pl, n, q, "order", val, "Order");
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid number!"));
+            sendQuestEditorMessage(pl, "invalidNumber", "&cInvalid number!");
           }
         })));
 
     gui.setItem(12, button("&6Min Level", Material.EXPERIENCE_BOTTLE, "Minimum player level to start.",
-      player -> startInput(player, "Enter the minimum level (0 = no requirement):", npc, qId, "min-level",
+      player -> startInput(player, "input.minLevelPrompt", "Enter the minimum level (0 = no requirement):", npc, qId, "min-level",
         (pl, n, q, in) -> {
           try {
             int val = parseInt(plaintext(in).trim(), 0);
             setAndReopen(pl, n, q, "min-level", Math.max(0, val), "Min level");
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid number!"));
+            sendQuestEditorMessage(pl, "invalidNumber", "&cInvalid number!");
           }
         })));
 
     gui.setItem(13, button("&eSteps Amount", Material.KNOWLEDGE_BOOK, "Total number of steps.",
-      player -> startInput(player, "Enter the total number of steps (1-20):", npc, qId, "steps.amount",
+      player -> startInput(player, "input.stepsAmountPrompt", "Enter the total number of steps (1-20):", npc, qId, "steps.amount",
         (pl, n, q, in) -> {
           try {
             int val = parseInt(plaintext(in).trim(), 0);
             val = Math.max(1, Math.min(20, val));
             setAndReopen(pl, n, q, "steps.amount", val, "Steps amount");
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid number!"));
+            sendQuestEditorMessage(pl, "invalidNumber", "&cInvalid number!");
           }
         })));
 
@@ -230,13 +231,13 @@ public class QuestEditor {
 
     // Row 3: Rewards
     gui.setItem(27, button("&6Rewards", Material.CHEST, "Set quest completion rewards.",
-      player -> startListInput(player, npc, qId, "reward", "Rewards",
+      player -> startListInput(player, "input.rewardsPrompt", "input.rewardsFormat", npc, qId, "reward", "Rewards",
         "Enter #ADD <reward>, #REMOVE <n>, #SET <n> <reward>, or #CLEAR",
         "Enter rewards as ID:amount (e.g. DIAMOND:5, money:100)")));
 
     // Row 4: Location (quest-level default)
     gui.setItem(36, button("&3Quest Location", Material.MAP, "Default location for steps without one.",
-      player -> startInput(player, "Enter location: world x y z", npc, qId, "location",
+      player -> startInput(player, "input.questLocationPrompt", "Enter location: world x y z", npc, qId, "location",
         (pl, n, q, in) -> setLocation(pl, n, q, in, "location", "Quest location"))));
 
     // Back button
@@ -265,7 +266,8 @@ public class QuestEditor {
     int totalSteps = file.getInt(base + ".steps.amount", 0);
 
     if (step < 1 || step > totalSteps) {
-      p.sendMessage(Colorize("&cStep " + step + " does not exist. Steps amount: " + totalSteps));
+      sendQuestEditorMessage(p, "stepNotFound", "&cStep %step% does not exist. Steps amount: %amount%",
+        "step", step, "amount", totalSteps);
       return;
     }
 
@@ -292,59 +294,59 @@ public class QuestEditor {
 
     // Row 1: Step type and value
     gui.setItem(9, button("&aStep Type", Material.KNOWLEDGE_BOOK, "kill, get, or talkToNPC.",
-      player -> startInput(player, "Enter step type: kill, get, or talkToNPC:", npc, qId, "steps." + step + ".type",
+      player -> startInput(player, "input.stepTypePrompt", "Enter step type: kill, get, or talkToNPC:", npc, qId, "steps." + step + ".type",
         (pl, n, q, in) -> {
           String t = plaintext(in).trim().toLowerCase();
           if (!t.equals("kill") && !t.equals("get") && !t.equals("talktonpc")) {
-            pl.sendMessage(Colorize("&cUse 'kill', 'get', or 'talkToNPC'!"));
+            sendQuestEditorMessage(pl, "invalidStepType", "&cUse 'kill', 'get', or 'talkToNPC'!");
             return;
           }
           setAndReopen(pl, n, q, "steps." + step + ".type", t, "Step type");
         })));
 
     gui.setItem(10, button("&bValue", Material.TOTEM_OF_UNDYING, "Required amount for this step.",
-      player -> startInput(player, "Enter the required value (amount):", npc, qId, "steps." + step + ".value",
+      player -> startInput(player, "input.valuePrompt", "Enter the required value (amount):", npc, qId, "steps." + step + ".value",
         (pl, n, q, in) -> {
           try {
             int val = parseInt(plaintext(in).trim(), 0);
             setAndReopen(pl, n, q, "steps." + step + ".value", Math.max(0, val), "Value");
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid number!"));
+            sendQuestEditorMessage(pl, "invalidNumber", "&cInvalid number!");
           }
         })));
 
     // Row 2: Type-specific fields
     gui.setItem(18, button("&cEntity", Material.SPIDER_EYE, "Entity to kill (EntityType or NPC name).",
-      player -> startInput(player, "Enter entity type (e.g. spider, zombie) or NPC name:", npc, qId, "steps." + step + ".entity",
+      player -> startInput(player, "input.entityPrompt", "Enter entity type (e.g. spider, zombie) or NPC name:", npc, qId, "steps." + step + ".entity",
         (pl, n, q, in) -> setAndReopen(pl, n, q, "steps." + step + ".entity", plaintext(in).trim(), "Entity"))));
 
     gui.setItem(19, button("&fItem", Material.IRON_INGOT, "Item to collect (material name).",
-      player -> startInput(player, "Enter item material (e.g. STRING, IRON_INGOT):", npc, qId, "steps." + step + ".item",
+      player -> startInput(player, "input.itemPrompt", "Enter item material (e.g. STRING, IRON_INGOT):", npc, qId, "steps." + step + ".item",
         (pl, n, q, in) -> setAndReopen(pl, n, q, "steps." + step + ".item", plaintext(in).trim().toUpperCase(), "Item"))));
 
     gui.setItem(20, button("&7NPC Name", Material.PLAYER_HEAD, "NPC to talk to.",
-      player -> startInput(player, "Enter the NPC name:", npc, qId, "steps." + step + ".NPCName",
+      player -> startInput(player, "input.stepNpcPrompt", "Enter the NPC name:", npc, qId, "steps." + step + ".NPCName",
         (pl, n, q, in) -> setAndReopen(pl, n, q, "steps." + step + ".NPCName", plaintext(in).trim(), "NPC Name"))));
 
     // Row 3: Actions (for talkToNPC steps)
     gui.setItem(27, button("&eDialogue", Material.BOOK, "Talk lines for this step.",
-      player -> startListInput(player, npc, qId, "steps." + step + ".actions.talk", "Dialogue",
+      player -> startListInput(player, "input.dialoguePrompt", "input.dialogueFormat", npc, qId, "steps." + step + ".actions.talk", "Dialogue",
         "Enter #ADD <line>, #REMOVE <n>, #SET <n> <line>, or #CLEAR",
         "Dialogue lines with color codes (e.g. &e[NPC] &fHello!)")));
 
     gui.setItem(28, button("&cRemove Items", Material.BARRIER, "Items taken from player.",
-      player -> startListInput(player, npc, qId, "steps." + step + ".actions.removeItems", "Remove Items",
+      player -> startListInput(player, "input.removeItemsPrompt", "input.removeItemsFormat", npc, qId, "steps." + step + ".actions.removeItems", "Remove Items",
         "Enter #ADD <ID:amount>, #REMOVE <n>, #SET <n> <ID:amount>, or #CLEAR",
         "Items taken from player (e.g. STRING:10)")));
 
     gui.setItem(29, button("&aGive Items", Material.CHEST, "Items given to player.",
-      player -> startListInput(player, npc, qId, "steps." + step + ".actions.giveItems", "Give Items",
+      player -> startListInput(player, "input.giveItemsPrompt", "input.giveItemsFormat", npc, qId, "steps." + step + ".actions.giveItems", "Give Items",
         "Enter #ADD <ID:amount>, #REMOVE <n>, #SET <n> <ID:amount>, or #CLEAR",
         "Items given to player (e.g. DIAMOND:1, money:100)")));
 
     // Row 4: Step location
     gui.setItem(36, button("&3Step Location", Material.MAP, "Location for this step.",
-      player -> startInput(player, "Enter location: world x y z (or 'remove'):", npc, qId, "steps." + step + ".location",
+      player -> startInput(player, "input.stepLocationPrompt", "Enter location: world x y z (or 'remove'):", npc, qId, "steps." + step + ".location",
         (pl, n, q, in) -> setLocation(pl, n, q, in, "steps." + step + ".location", "Step location"))));
 
     // Back button
@@ -367,11 +369,11 @@ public class QuestEditor {
 
   private static void createNewQuest(Player p) {
     p.closeInventory();
-    p.sendMessage(Colorize("&7Enter the NPC name that will offer this quest (no dots):"));
+    sendQuestEditorMessage(p, "create.npcPrompt", "&7Enter the NPC name that will offer this quest (no dots):");
     ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
       String npc = plaintext(msg).trim();
       if (npc.isEmpty() || npc.contains(".")) {
-        pl.sendMessage(Colorize("&cInvalid NPC name. Use only letters, numbers, '_' and '-'."));
+        sendQuestEditorMessage(pl, "create.invalidNpc", "&cInvalid NPC name. Use only letters, numbers, '_' and '-'.");
         return;
       }
 
@@ -384,17 +386,17 @@ public class QuestEditor {
         file.set(npc + ".quest", new Object());
       }
 
-      pl.sendMessage(Colorize("&7Enter the quest ID (letters, numbers, underscores, hyphens only):"));
+      sendQuestEditorMessage(pl, "create.idPrompt", "&7Enter the quest ID (letters, numbers, underscores, hyphens only):");
       ChatInputManager.waitForNextMessage(pl, (player, qMsg) -> {
         String qId = plaintext(qMsg).trim();
         if (qId.isEmpty() || !qId.matches("[A-Za-z0-9_\\-]+")) {
-          player.sendMessage(Colorize("&cInvalid ID. Use only letters, numbers, '_' and '-'."));
+          sendQuestEditorMessage(player, "create.invalidId", "&cInvalid ID. Use only letters, numbers, '_' and '-'.");
           return;
         }
 
         // Check for duplicates
         if (file.contains(npc + ".quest." + qId + ".name")) {
-          player.sendMessage(Colorize("&cA quest with that ID already exists under this NPC."));
+          sendQuestEditorMessage(player, "create.duplicate", "&cA quest with that ID already exists under this NPC.");
           return;
         }
 
@@ -408,7 +410,7 @@ public class QuestEditor {
         yamlManager.getInstance().saveData();
         questManager.reloadQuests();
 
-        player.sendMessage(Colorize("&aQuest created! Opening editor..."));
+        sendQuestEditorMessage(player, "create.success", "&aQuest created! Opening editor...");
         RPGCraft.wait(1, new BukkitRunnable() {
           @Override
           public void run() {
@@ -424,8 +426,9 @@ public class QuestEditor {
   // ------------------------------------------------------------------
 
   private static void deleteQuest(Player p, String npc, String qId) {
-    p.sendMessage(Colorize("&cAre you sure you want to delete quest '" + qId + "' under NPC '" + npc + "'?"));
-    p.sendMessage(Colorize("&7Type &ayes &7to confirm."));
+    sendQuestEditorMessage(p, "delete.confirm", "&cAre you sure you want to delete quest '%quest%' under NPC '%npc%'?",
+      "quest", qId, "npc", npc);
+    sendQuestEditorMessage(p, "delete.hint", "&7Type &ayes &7to confirm.");
     ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
       if (plaintext(msg).trim().equalsIgnoreCase("yes")) {
         yamlManager.getInstance().setEditing(true);
@@ -433,10 +436,10 @@ public class QuestEditor {
         file.set(npc + ".quest." + qId, null);
         yamlManager.getInstance().saveData();
         questManager.reloadQuests();
-        pl.sendMessage(Colorize("&aQuest '" + qId + "' deleted!"));
+        sendQuestEditorMessage(pl, "delete.success", "&aQuest '%quest%' deleted!", "quest", qId);
         makeQuestBrowser().open(pl);
       } else {
-        pl.sendMessage(Colorize("&7Deletion cancelled."));
+        sendQuestEditorMessage(pl, "delete.cancelled", "&7Deletion cancelled.");
         makeQuestBrowser().open(pl);
       }
     });
@@ -449,7 +452,7 @@ public class QuestEditor {
   private static void renameQuestNpc(Player p, String oldNpc, String qId, Component input) {
     String newNpc = plaintext(input).trim();
     if (newNpc.isEmpty() || newNpc.contains(".")) {
-      p.sendMessage(Colorize("&cInvalid NPC name!"));
+      sendQuestEditorMessage(p, "rename.invalidNpc", "&cInvalid NPC name!");
       return;
     }
 
@@ -459,7 +462,7 @@ public class QuestEditor {
 
     // Check for conflicts
     if (file.contains(newBase + ".name")) {
-      p.sendMessage(Colorize("&cA quest with that ID already exists under NPC '" + newNpc + "'!"));
+      sendQuestEditorMessage(p, "rename.duplicate", "&cA quest with that ID already exists under NPC '%npc%'!", "npc", newNpc);
       return;
     }
 
@@ -474,7 +477,7 @@ public class QuestEditor {
     yamlManager.getInstance().saveData();
     questManager.reloadQuests();
 
-    p.sendMessage(Colorize("&aQuest moved to NPC '" + newNpc + "'!"));
+    sendQuestEditorMessage(p, "rename.success", "&aQuest moved to NPC '%npc%'!", "npc", newNpc);
     RPGCraft.wait(1, new BukkitRunnable() {
       @Override
       public void run() {
@@ -495,14 +498,14 @@ public class QuestEditor {
       String base = npc + ".quest." + qId;
       file.set(base + "." + path, null);
       yamlManager.getInstance().saveData();
-      p.sendMessage(Colorize("&a" + label + " removed!"));
+      sendQuestEditorMessage(p, "location.removed", "&a%label% removed!", "label", label);
       reopenLater(p, npc, qId);
       return;
     }
 
     String[] parts = raw.split("\\s+");
     if (parts.length != 4) {
-      p.sendMessage(Colorize("&cFormat: world x y z"));
+      sendQuestEditorMessage(p, "location.format", "&cFormat: world x y z");
       return;
     }
 
@@ -519,10 +522,10 @@ public class QuestEditor {
       file.set(base + "." + path + ".y", y);
       file.set(base + "." + path + ".z", z);
       yamlManager.getInstance().saveData();
-      p.sendMessage(Colorize("&a" + label + " set!"));
+      sendQuestEditorMessage(p, "location.set", "&a%label% set!", "label", label);
       reopenLater(p, npc, qId);
     } catch (NumberFormatException e) {
-      p.sendMessage(Colorize("&cInvalid coordinates!"));
+      sendQuestEditorMessage(p, "location.invalidCoordinates", "&cInvalid coordinates!");
     }
   }
 
@@ -535,16 +538,16 @@ public class QuestEditor {
     void handle(Player p, String npc, String qId, Component input);
   }
 
-  private static void startInput(Player p, String prompt, String npc, String qId, String field, QuestInputHandler handler) {
+  private static void startInput(Player p, String promptKey, String prompt, String npc, String qId, String field, QuestInputHandler handler) {
     p.closeInventory();
-    p.sendMessage(Colorize(prompt));
+    sendQuestEditorMessage(p, promptKey, "&7" + prompt);
 
     YamlConfiguration file = yamlManager.getInstance().getFileConfig("quests");
     if (file != null) {
       String base = npc + ".quest." + qId;
       Object val = file.get(base + "." + field);
       if (val != null) {
-        p.sendMessage(Colorize("&7Current: &f" + val + "   (type cancel to go back)"));
+        sendQuestEditorMessage(p, "input.current", "&7Current: &f%value%   (type cancel to go back)", "value", val);
       }
     }
 
@@ -563,37 +566,37 @@ public class QuestEditor {
     yamlManager.getInstance().setEditing(true);
     YamlConfiguration file = yamlManager.getInstance().getFileConfig("quests");
     if (file == null) {
-      p.sendMessage(Colorize("&cQuests file not found!"));
+      sendQuestEditorMessage(p, "fileNotFound", "&cQuests file not found!");
       return;
     }
     String base = npc + ".quest." + qId;
     file.set(base + "." + path, value);
     yamlManager.getInstance().saveData();
     questManager.reloadQuests();
-    p.sendMessage(Colorize("&a" + label + " updated!"));
+    sendQuestEditorMessage(p, "input.updated", "&a%label% updated!", "label", label);
     reopenLater(p, npc, qId);
   }
 
-  private static void startListInput(Player p, String npc, String qId, String path, String label, String hint, String formatHint) {
+  private static void startListInput(Player p, String promptKey, String formatKey, String npc, String qId, String path, String label, String hint, String formatHint) {
     p.closeInventory();
-    p.sendMessage(Colorize("&7Editing " + label + " for " + qId + ":"));
-    p.sendMessage(Colorize("&7" + hint));
-    p.sendMessage(Colorize("&7Format: &f" + formatHint));
+    sendQuestEditorMessage(p, "input.listPrompt", "&7Editing %label% for %quest%:", "label", label, "quest", qId);
+    sendQuestEditorMessage(p, promptKey, "&7" + hint);
+    sendQuestEditorMessage(p, formatKey, "&7Format: &f" + formatHint);
 
     YamlConfiguration file = yamlManager.getInstance().getFileConfig("quests");
     if (file == null) {
-      p.sendMessage(Colorize("&cQuests file not found!"));
+      sendQuestEditorMessage(p, "fileNotFound", "&cQuests file not found!");
       return;
     }
 
     String base = npc + ".quest." + qId;
     List<String> currentList = file.getStringList(base + "." + path);
     if (!currentList.isEmpty()) {
-      p.sendMessage(Colorize("&7Current: &f" + String.join(", ", currentList)));
+      sendQuestEditorMessage(p, "input.listCurrent", "&7Current: &f%value%", "value", String.join(", ", currentList));
     } else {
-      p.sendMessage(Colorize("&7Current: &7(not set)"));
+      sendQuestEditorMessage(p, "input.listEmpty", "&7Current: &7(not set)");
     }
-    p.sendMessage(Colorize("&7Type &fcancel &7to go back."));
+    sendQuestEditorMessage(p, "input.cancelHint", "&7Type &fcancel &7to go back.");
 
     final String fNpc = npc;
     final String fQId = qId;
@@ -612,38 +615,38 @@ public class QuestEditor {
       switch (command) {
         case "#ADD" -> {
           if (parts.length < 2) {
-            pl.sendMessage(Colorize("&cUsage: #ADD <value>"));
+            sendQuestEditorMessage(pl, "input.usageAdd", "&cUsage: #ADD <value>");
             return;
           }
           list.add(parts[1].trim());
         }
         case "#REMOVE" -> {
           if (parts.length < 2) {
-            pl.sendMessage(Colorize("&cUsage: #REMOVE <n>"));
+            sendQuestEditorMessage(pl, "input.usageRemove", "&cUsage: #REMOVE <n>");
             return;
           }
           int idx = parseInt(parts[1], -1);
           if (idx < 1 || idx > list.size()) {
-            pl.sendMessage(Colorize("&cInvalid index!"));
+            sendQuestEditorMessage(pl, "input.invalidIndex", "&cInvalid index!");
             return;
           }
           list.remove(idx - 1);
         }
         case "#SET" -> {
           if (parts.length < 3) {
-            pl.sendMessage(Colorize("&cUsage: #SET <n> <value>"));
+            sendQuestEditorMessage(pl, "input.usageSet", "&cUsage: #SET <n> <value>");
             return;
           }
           int idx = parseInt(parts[1], -1);
           if (idx < 1 || idx > list.size()) {
-            pl.sendMessage(Colorize("&cInvalid index!"));
+            sendQuestEditorMessage(pl, "input.invalidIndex", "&cInvalid index!");
             return;
           }
           list.set(idx - 1, parts[2].trim());
         }
         case "#CLEAR" -> list.clear();
         default -> {
-          pl.sendMessage(Colorize("&cUnknown command. Use #ADD, #REMOVE, #SET, or #CLEAR."));
+          sendQuestEditorMessage(pl, "input.unknownCommand", "&cUnknown command. Use #ADD, #REMOVE, #SET, or #CLEAR.");
           return;
         }
       }
@@ -652,7 +655,7 @@ public class QuestEditor {
       fFile.set(base + "." + path, list.isEmpty() ? null : list);
       yamlManager.getInstance().saveData();
       questManager.reloadQuests();
-      pl.sendMessage(Colorize("&a" + label + " updated!"));
+      sendQuestEditorMessage(pl, "input.updated", "&a%label% updated!", "label", label);
       reopenLater(pl, fNpc, fQId);
     });
   }
@@ -669,6 +672,14 @@ public class QuestEditor {
         openQuestEditor(p, npc, qId);
       }
     });
+  }
+
+  private static void sendQuestEditorMessage(Player player, String key, String fallback, Object... replacements) {
+    Map<String, Object> placeholders = new HashMap<>();
+    for (int i = 0; i + 1 < replacements.length; i += 2) {
+      placeholders.put(String.valueOf(replacements[i]), replacements[i + 1]);
+    }
+    yamlGetter.sendMessage(player, "messages.questEditor." + key, fallback, placeholders);
   }
 
   private static int parseInt(String s, int fallback) {

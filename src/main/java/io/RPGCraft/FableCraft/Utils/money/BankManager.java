@@ -3,6 +3,7 @@ package io.RPGCraft.FableCraft.Utils.money;
 import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -11,10 +12,10 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import static io.RPGCraft.FableCraft.RPGCraft.Colorize;
 import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.getPlayerPDC;
 import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.setPlayerPDC;
 
@@ -79,12 +80,12 @@ public class BankManager implements Listener {
 
     moneyManager.setMoney(p, carried - loss);
     event.getDrops().clear(); // drops handled by plugin, not vanilla
+    int lostAmount = loss;
 
-    String msg = yamlManager.getInstance().getFileConfig("messages")
-      .getString("bank.deathTax.message", "&cYou lost &6" + loss + " &ccoins on death!");
     Bukkit.getScheduler().runTaskLater(RPGCraft.getPlugin(), () -> {
       if (p.isOnline()) {
-        p.sendMessage(Colorize(msg));
+        yamlGetter.sendMessage(p, "bank.deathTax.message",
+          "&cYou lost &6%amount% &ccoins on death!", Map.of("amount", lostAmount), null);
       }
     }, 1L);
   }
@@ -98,6 +99,12 @@ public class BankManager implements Listener {
 
     int carried = moneyManager.getMoney(p);
     int banked = getBankMoney(p);
+    boolean deathTaxEnabled = yamlManager.getInstance().getFileConfig("config")
+      .getBoolean("bank.deathTax.enabled", true);
+    double deathTaxPercent = yamlManager.getInstance().getFileConfig("config")
+      .getDouble("bank.deathTax.percent", 10.0);
+    int deathTaxMaxLoss = yamlManager.getInstance().getFileConfig("config")
+      .getInt("bank.deathTax.maxLoss", 0);
 
     // Track occupied slots for filler placement
     Set<Integer> occupied = new HashSet<>();
@@ -153,8 +160,10 @@ public class BankManager implements Listener {
             "&7Withdraw coins when you",
             "&7need to spend them.",
             "",
-            "&7Death tax: &c" + yamlManager.getInstance().getFileConfig("config")
-              .getDouble("bank.deathTax.percent", 10.0) + "% &7on carried coins"));
+            "&7Death tax: " + (deathTaxEnabled
+              ? "&c" + deathTaxPercent + "% on carried coins"
+                + (deathTaxMaxLoss > 0 ? " (max " + deathTaxMaxLoss + " coins)" : "")
+              : "&aDisabled")));
     occupied.add(15);
 
     // ============ DIVIDER ============
@@ -176,7 +185,7 @@ public class BankManager implements Listener {
             "",
             "&7Available: &a" + carried + " &7coins",
             "",
-            "&eLeft-click &7to deposit")
+            "&eClick &7to deposit")
       .clickEvent(ctx -> deposit(p, 100)));
     occupied.add(21);
 
@@ -187,7 +196,7 @@ public class BankManager implements Listener {
             "",
             "&7Available: &a" + carried + " &7coins",
             "",
-            "&eLeft-click &7to deposit")
+            "&eClick &7to deposit")
       .clickEvent(ctx -> deposit(p, 500)));
     occupied.add(22);
 
@@ -198,7 +207,7 @@ public class BankManager implements Listener {
             "",
             "&7Available: &a" + carried + " &7coins",
             "",
-            "&eLeft-click &7to deposit")
+            "&eClick &7to deposit")
       .clickEvent(ctx -> deposit(p, 1000)));
     occupied.add(23);
 
@@ -209,15 +218,15 @@ public class BankManager implements Listener {
             "",
             "&7Available: &a" + carried + " &7coins",
             "",
-            "&eLeft-click &7to deposit all")
+            "&eClick &7to deposit all")
       .clickEvent(ctx -> {
         if (carried <= 0) {
-          p.sendMessage(Colorize("&cYou have no coins to deposit!"));
+          yamlGetter.sendMessage(p, "messages.bank.noCoinsToDeposit", "&cYou have no coins to deposit!", Map.of(), "error");
           return;
         }
         moneyManager.setMoney(p, 0);
         addBankMoney(p, carried);
-        p.sendMessage(Colorize("&aDeposited &6" + carried + " &acoins into the bank!"));
+        yamlGetter.sendMessage(p, "messages.bank.depositSuccess", "&aDeposited &6%amount% &acoins into the bank!", Map.of("amount", carried), "success");
         openBankGUI(p);
       }));
     occupied.add(25);
@@ -235,7 +244,7 @@ public class BankManager implements Listener {
             "",
             "&7Bank balance: &6" + banked + " &7coins",
             "",
-            "&eLeft-click &7to withdraw")
+            "&eClick &7to withdraw")
       .clickEvent(ctx -> withdraw(p, 100)));
     occupied.add(30);
 
@@ -246,7 +255,7 @@ public class BankManager implements Listener {
             "",
             "&7Bank balance: &6" + banked + " &7coins",
             "",
-            "&eLeft-click &7to withdraw")
+            "&eClick &7to withdraw")
       .clickEvent(ctx -> withdraw(p, 500)));
     occupied.add(31);
 
@@ -257,7 +266,7 @@ public class BankManager implements Listener {
             "",
             "&7Bank balance: &6" + banked + " &7coins",
             "",
-            "&eLeft-click &7to withdraw")
+            "&eClick &7to withdraw")
       .clickEvent(ctx -> withdraw(p, 1000)));
     occupied.add(32);
 
@@ -268,15 +277,15 @@ public class BankManager implements Listener {
             "",
             "&7Bank balance: &6" + banked + " &7coins",
             "",
-            "&eLeft-click &7to withdraw all")
+            "&eClick &7to withdraw all")
       .clickEvent(ctx -> {
         if (banked <= 0) {
-          p.sendMessage(Colorize("&cThe bank is empty!"));
+          yamlGetter.sendMessage(p, "messages.bank.empty", "&cThe bank is empty!", Map.of(), "error");
           return;
         }
         setBankMoney(p, 0);
         moneyManager.addMoney(p, banked);
-        p.sendMessage(Colorize("&aWithdrew &6" + banked + " &acoins from the bank!"));
+        yamlGetter.sendMessage(p, "messages.bank.withdrawSuccess", "&aWithdrew &6%amount% &acoins from the bank!", Map.of("amount", banked), "success");
         openBankGUI(p);
       }));
     occupied.add(34);
@@ -303,26 +312,26 @@ public class BankManager implements Listener {
   private static void deposit(Player p, int amount) {
     int carried = moneyManager.getMoney(p);
     if (carried <= 0) {
-      p.sendMessage(Colorize("&cYou have no coins to deposit!"));
+      yamlGetter.sendMessage(p, "messages.bank.noCoinsToDeposit", "&cYou have no coins to deposit!", Map.of(), "error");
       return;
     }
     int actual = Math.min(carried, amount);
     moneyManager.subtractMoney(p, actual);
     addBankMoney(p, actual);
-    p.sendMessage(Colorize("&aDeposited &6" + actual + " &acoins into the bank!"));
+    yamlGetter.sendMessage(p, "messages.bank.depositSuccess", "&aDeposited &6%amount% &acoins into the bank!", Map.of("amount", actual), "success");
     openBankGUI(p);
   }
 
   private static void withdraw(Player p, int amount) {
     int banked = getBankMoney(p);
     if (banked <= 0) {
-      p.sendMessage(Colorize("&cThe bank is empty!"));
+      yamlGetter.sendMessage(p, "messages.bank.empty", "&cThe bank is empty!", Map.of(), "error");
       return;
     }
     int actual = Math.min(banked, amount);
     subtractBankMoney(p, actual);
     moneyManager.addMoney(p, actual);
-    p.sendMessage(Colorize("&aWithdrew &6" + actual + " &acoins from the bank!"));
+    yamlGetter.sendMessage(p, "messages.bank.withdrawSuccess", "&aWithdrew &6%amount% &acoins from the bank!", Map.of("amount", actual), "success");
     openBankGUI(p);
   }
 }

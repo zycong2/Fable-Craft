@@ -20,49 +20,56 @@ public class StatsUpgrade implements CommandExecutor {
   public boolean onCommand(@NotNull CommandSender commandSender, @NotNull Command command, @NotNull String s, @NotNull String @NotNull [] strings) {
 
     if(commandSender instanceof Player p){
-      int points = Integer.parseInt(getPlayerPDC("statsPoints", p));
-      GUI statsMenu = new GUI("<#C467F8>Evolution Of The Soul</#6917F6>", GUI.Rows.THREE);
-      GUIItem strength = new GUIItem(Material.IRON_SWORD)
-        .name("&cStrength")
-          .lore("&fGain 1 additional damage.", "<newline>", "&fYou have &e" + points + " &fpoints to spend!")
-        .clickEvent(ce -> {
-          if (hasStatsPoints(p)) {
-            removeOneStatsPoint(p);
-            double oldDamage = Double.parseDouble(PDCHelper.getPlayerPDC("Damage", p));
-            setPlayerPDC("Damage",p , String.valueOf(oldDamage + 1));
-          }
-        });
-      statsMenu.setItem(11, strength);
-      GUIItem health = new GUIItem(Material.GOLDEN_APPLE)
-        .name("&cHealth")
-        .lore("&fGain 1 additional heart", "<newline>", "&fYou have &e" + points + " &fpoints to spend!")
-        .clickEvent(ce -> {
-          if (hasStatsPoints(p)) {
-            removeOneStatsPoint(p);
-            double oldHealth = Double.parseDouble(PDCHelper.getPlayerPDC("Health", p));
-            setPlayerPDC("Health", p , String.valueOf(oldHealth + 2));
-          }
-        });
-      statsMenu.setItem(13, health);
-      GUIItem mana = new GUIItem(Material.EXPERIENCE_BOTTLE)
-        .name("&bMana")
-        .lore("&fGain 1 additional mana!", "<newline>", "&fYou have &e" + points + " &fpoints to spend!")
-        .clickEvent(ce -> {
-          if (hasStatsPoints(p)) {
-            removeOneStatsPoint(p);
-            double oldMana = Double.parseDouble(PDCHelper.getPlayerPDC("Mana", p));
-            setPlayerPDC("Mana", p, String.valueOf(oldMana + 1));
-          }
-        });
-      statsMenu.setItem(15, mana);
-      GUIItem close = new GUIItem(Material.BARRIER)
-        .name("&cClose")
-          .clickEvent(ce -> p.closeInventory());
-      statsMenu.setItem(26, close);
-      statsMenu.open(p);
+      openStatsMenu(p);
     }
 
     return false;
+  }
+
+  private void openStatsMenu(Player p) {
+    int points = getStatsPoints(p);
+    GUI statsMenu = new GUI("<#C467F8>Evolution Of The Soul</#6917F6>", GUI.Rows.THREE);
+    GUIItem strength = new GUIItem(Material.IRON_SWORD)
+      .name("&cStrength")
+      .lore("&fGain 1 additional damage.", "<newline>", "&fYou have &e" + points + " &fpoints to spend!")
+      .clickEvent(ce -> {
+        if (hasStatsPoints(p)) {
+          removeOneStatsPoint(p);
+          double oldDamage = Double.parseDouble(PDCHelper.getPlayerPDC("Damage", p));
+          setPlayerPDC("Damage",p , String.valueOf(oldDamage + 1));
+          openStatsMenu(p);
+        }
+      });
+    statsMenu.setItem(11, strength);
+    GUIItem health = new GUIItem(Material.GOLDEN_APPLE)
+      .name("&cHealth")
+      .lore("&fGain 1 additional heart", "<newline>", "&fYou have &e" + points + " &fpoints to spend!")
+      .clickEvent(ce -> {
+        if (hasStatsPoints(p)) {
+          removeOneStatsPoint(p);
+          double oldHealth = Double.parseDouble(PDCHelper.getPlayerPDC("Health", p));
+          setPlayerPDC("Health", p , String.valueOf(oldHealth + 2));
+          openStatsMenu(p);
+        }
+      });
+    statsMenu.setItem(13, health);
+    GUIItem mana = new GUIItem(Material.EXPERIENCE_BOTTLE)
+      .name("&bMana")
+      .lore("&fGain 1 additional mana!", "<newline>", "&fYou have &e" + points + " &fpoints to spend!")
+      .clickEvent(ce -> {
+        if (hasStatsPoints(p)) {
+          removeOneStatsPoint(p);
+          double oldMana = Double.parseDouble(PDCHelper.getPlayerPDC("Mana", p));
+          setPlayerPDC("Mana", p, String.valueOf(oldMana + 1));
+          openStatsMenu(p);
+        }
+      });
+    statsMenu.setItem(15, mana);
+    GUIItem close = new GUIItem(Material.BARRIER)
+      .name("&cClose")
+      .clickEvent(ce -> p.closeInventory());
+    statsMenu.setItem(26, close);
+    statsMenu.open(p);
   }
 
   private void removeOneStatsPoint(Player p) {
@@ -79,7 +86,18 @@ public class StatsUpgrade implements CommandExecutor {
   }
 
   private boolean hasStatsPoints(Player p) {
-    return getPlayerPDC("statsPoints", p) != null;
+    return getStatsPoints(p) > 0;
+  }
+
+  private int getStatsPoints(Player p) {
+    String value = getPlayerPDC("statsPoints", p);
+    if (value == null) return 0;
+
+    try {
+      return Math.max(0, Integer.parseInt(value));
+    } catch (NumberFormatException ignored) {
+      return 0;
+    }
   }
 
   private boolean hasStatsPoints(Player p, int points) {

@@ -220,11 +220,10 @@ public class CustomEnchantments implements Listener {
       gui.setItem(48, new GUIItem()
         .material(Material.BOOK)
         .name("&e&lEnchanting Info")
-        .lore("&7Custom enchantments can be applied",
-              "&7using enchanted books.",
+        .lore("&7Normal custom enchantments can be",
+              "&7randomly applied to compatible items",
               "&7",
-              "&7Use an anvil to combine",
-              "&7enchantment books with items."));
+              "&7when enchanting at an enchanting table."));
 
       gui.open(p);
     }

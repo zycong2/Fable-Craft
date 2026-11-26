@@ -6,6 +6,7 @@ import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
 import io.RPGCraft.FableCraft.Utils.GUI.SkillMenu;
 import io.RPGCraft.FableCraft.commands.quest.quests;
+import io.RPGCraft.FableCraft.core.PlayerLevel.PlayerLevel;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import io.RPGCraft.FableCraft.listeners.ItemEditor.ItemEditor;
@@ -51,12 +52,28 @@ public class MainGUI implements Listener {
     GUI menu = new GUI(name + "'s Menu", GUI.Rows.FIVE);
 
     List<String> skills = itemStats;
-    String[] formattedSkills = new String[skills.size() + 1];
+    String[] formattedSkills = new String[skills.size() + 4];
     formattedSkills[0] = Colorize("&fMoney: " + getMoney(event.getPlayer()));
+    int playerLevel = PlayerLevel.getLevel(event.getPlayer());
+    double requiredXP = PlayerLevel.getRequiredXP(event.getPlayer());
+    formattedSkills[1] = Colorize("&6Player Level: &f" + playerLevel);
+    if (requiredXP <= 0) {
+      formattedSkills[2] = Colorize("&7Progress: &aMAX LEVEL");
+      formattedSkills[3] = Colorize("&7XP: &aMAX LEVEL");
+    } else {
+      int progress = (int) Math.round(
+        PlayerLevel.getProgress(event.getPlayer()) * 100
+      );
+      formattedSkills[2] = Colorize("&7Progress: &e" + progress + "%");
+      formattedSkills[3] = Colorize(
+        "&7XP: &e" + formatXP(PlayerLevel.getXP(event.getPlayer()))
+          + "&7/&e" + formatXP(requiredXP)
+      );
+    }
     for (int i = 0; i < skills.size(); i++) {
       String stat = skills.get(i);
       String statLine = String.valueOf(yamlGetter.getConfig("stats." + stat + ".char", event.getPlayer(), true));
-      formattedSkills[i + 1] = Colorize(statLine + " " + getPlayerPDC(stat, event.getPlayer()) + " " + stat);
+      formattedSkills[i + 4] = Colorize(statLine + " " + getPlayerPDC(stat, event.getPlayer()) + " " + stat);
     }
 
     menu.setItem(4, RPGCraft.createGuiHead(event.getPlayer(), "&eProfile", formattedSkills));
@@ -95,6 +112,12 @@ public class MainGUI implements Listener {
     menu.setItem(40, close);
 
     menu.open(event.getPlayer());
+  }
+
+  private static String formatXP(double xp) {
+    return xp == Math.rint(xp)
+      ? String.valueOf((long) xp)
+      : String.format("%.1f", xp);
   }
 
   // ------------------------------------------------------------------

@@ -3,6 +3,7 @@ package io.RPGCraft.FableCraft.Utils.GUI;
 
 import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -145,7 +146,7 @@ public final class SkillMenu {
     Skill skill = findSkill(skillId);
 
     if (skill == null) {
-      player.sendMessage("§cThat skill does not exist.");
+      yamlGetter.sendMessage(player, "messages.skillMenu.path.missingSkill", "&cThat skill does not exist.");
       return;
     }
 
@@ -232,16 +233,12 @@ public final class SkillMenu {
           Player p = ce.player();
 
           if (nodeLevel <= getSkillLevel(p, skill.id)) {
-            p.sendMessage(
-              "§aYou have already reached level "
-                + nodeLevel + "!"
-            );
+            yamlGetter.sendMessage(p, "messages.skillMenu.path.completed",
+              "&aYou have already reached level %level%!", Map.of("level", nodeLevel));
           } else {
-            p.sendMessage(
-              "§eReach level " + nodeLevel
-                + " in " + skill.id
-                + " through gameplay."
-            );
+            yamlGetter.sendMessage(p, "messages.skillMenu.path.reach",
+              "&eReach level %level% in %skill% through gameplay.",
+              Map.of("level", nodeLevel, "skill", skill.id));
           }
         })
       );

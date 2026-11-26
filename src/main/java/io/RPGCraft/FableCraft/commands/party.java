@@ -111,7 +111,8 @@ public class party implements CommandInterface {
           var op = Bukkit.getPlayer(uuid);
           String status = op.isOnline() ? "&a" : "&c";
           String role = uuid.equals(party.leader) ? " (Leader)" : "";
-          player.sendMessage(MM("  " + status + op.getName() + role));
+          yamlGetter.sendMessage(player, "messages.party.list.member", "%status%%player%%role%",
+            java.util.Map.of("status", status, "player", op.getName(), "role", role));
         }
       }
 

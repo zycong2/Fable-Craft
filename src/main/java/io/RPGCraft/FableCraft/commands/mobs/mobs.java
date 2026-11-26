@@ -99,9 +99,6 @@ public class mobs implements CommandInterface, Listener {
     return type.isSpawnable() && cls != null && LivingEntity.class.isAssignableFrom(cls);
   }
 
-  private static void msg(CommandSender sender, String text) {
-    sender.sendMessage(MM(text));
-  }
 
   private static List<String> filter(List<String> options, String prefix) {
     String lower = prefix.toLowerCase(Locale.ROOT);
@@ -156,7 +153,8 @@ public class mobs implements CommandInterface, Listener {
           return true;
         }
         int count = addSpawnPoint(args[1], p.getLocation());
-        sender.sendMessage(MM(yamlManager.getInstance().getFileConfig("messages").getString("messages.mobs.addSpawn.success", "").replace("%count%", String.valueOf(count)).replace("%mob%", args[1])));
+        yamlGetter.sendMessage(sender, "messages.mobs.addSpawn.success", "&aAdded spawn point #%count% for %mob%!",
+          Map.of("count", count, "mob", args[1]));
       }
       case "removespawn" -> {
         if (args.length < 3 || !getMobNames().contains(args[1])) {
@@ -167,7 +165,8 @@ public class mobs implements CommandInterface, Listener {
         try { index = Integer.parseInt(args[2]) - 1; }
         catch (NumberFormatException ex) { sender.sendMessage(yamlGetter.getMessage("messages.mobs.removeSpawn.notNumber", null, true)); return true; }
         if (removeSpawnPoint(args[1], index)) {
-          sender.sendMessage(MM(yamlManager.getInstance().getFileConfig("messages").getString("messages.mobs.removeSpawn.success", "").replace("%number%", args[2])));
+          yamlGetter.sendMessage(sender, "messages.mobs.removeSpawn.success", "&aRemoved spawn point #%number%!",
+            Map.of("number", args[2]));
         } else {
           sender.sendMessage(yamlGetter.getMessage("messages.mobs.removeSpawn.notFound", null, true));
         }
@@ -178,8 +177,12 @@ public class mobs implements CommandInterface, Listener {
           return true;
         }
         List<String> points = getSpawnPoints(args[1]);
-        if (points.isEmpty()) sender.sendMessage(MM(yamlManager.getInstance().getFileConfig("messages").getString("messages.mobs.listSpawns.empty", "").replace("%mob%", args[1])));
-        for (int i = 0; i < points.size(); i++) msg(sender, "&f" + (i + 1) + ". &7" + points.get(i));
+        if (points.isEmpty()) yamlGetter.sendMessage(sender, "messages.mobs.listSpawns.empty", "&e%mob% has no spawn points.",
+          Map.of("mob", args[1]));
+        for (int i = 0; i < points.size(); i++) {
+          yamlGetter.sendMessage(sender, "messages.mobs.listSpawns.entry", "&f%number%. &7%point%",
+            Map.of("number", i + 1, "point", points.get(i)));
+        }
       }
       default -> sender.sendMessage(yamlGetter.getMessage("messages.error.noValidArgument", null, true));
     }

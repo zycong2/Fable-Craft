@@ -205,6 +205,10 @@ public class yamlManager {
         setEditing(false);
         Bukkit.getLogger().info("");
 
+        // Refresh message defaults on every startup so existing messages.yml files
+        // receive new keys without replacing values customized by server owners.
+        if (!setDefaults("messages")) return false;
+
         return true;
     }
 
@@ -229,6 +233,7 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.info.quests.start", "&aNew quest started!");
               getFileConfig("messages").addDefault("messages.info.quests.disband", "&aYou successfully disbanded this quest!");
               getFileConfig("messages").addDefault("messages.info.quests.completed", "&aYou successfully completed a quest!");
+              getFileConfig("messages").addDefault("messages.info.quests.track", "&aTracking quest: &f%quest%");
 
               getFileConfig("messages").addDefault("messages.itemeditor.rename.success", "&aYou successfully renamed this item!");
               getFileConfig("messages").addDefault("messages.itemeditor.rename.info", "&rRename the item to anything you want. Use anything you want hex color? Fine by me.");
@@ -246,6 +251,54 @@ public class yamlManager {
                                                                                                       "#REMOVE <index> - remove a line of lore<newline>");
               getFileConfig("messages").addDefault("messages.itemeditor.general.noSpace", "&cYou cannot have space in your message!");
               getFileConfig("messages").addDefault("messages.itemeditor.general.fail", "&cYou failed to edit this item!");
+              getFileConfig("messages").addDefault("messages.itemeditor.noItemSelected", "&cError: No item selected (or it no longer exists)!");
+              getFileConfig("messages").addDefault("messages.itemeditor.itemNotFound", "&cCouldn't find that item in the item database.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.current", "&7Current: &f%value%   (type cancel to go back)");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.cancelHint", "&7Type &fcancel &7to go back.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.lore", "&7Also: &f#CLEAR &7removes all lore lines.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.rarity", "&7Enter a rarity: &f%values%&7, or &fremove&7.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.group", "&7Enter a group name, or &fremove&7.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.enchantments", "&7Level &f0 &7removes the enchantment.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.hideFlags", "&7Enter a flag to toggle it: &f%values%");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.stats", "&7Decimals are allowed. Type &fremove &7to delete the stat.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.recipeType", "&7Enter &fshaped&7, &fshapeless &7or &fremove &7(disables the recipe).");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.recipeShape", "&7Rows separated by &f| &7and &f_ &7for an empty slot. Example: &f__W|_W_|S__");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.recipeIngredients", "&7Shaped: &f#ADD W:OAK_PLANKS &7(letter:item)\n&7Shapeless: &f#ADD DIAMOND:5 &7(item:amount)\n&7Also: &f#SET <n> <entry>&7, &f#REMOVE <n>&7, &f#CLEAR");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.color", "&7Enter &fR,G,B &7(0-255) or a hex like &f#FF8800&7, or &fremove&7. Leather armor only.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.bookTitle", "&7Enter the title, or &fremove&7. Written books only.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.bookAuthor", "&7Enter the author, or &fremove&7. Written books only.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.bookPages", "&7#ADD <text>&7, &f#SET <n> <text>&7, &f#REMOVE <n>&7, &f#CLEAR\n&7Write &f\\n &7for a new line inside a page. Written books only.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.nutrition", "&7Enter a whole number, or &fremove&7.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.useCooldown", "&7Enter cooldown in seconds (e.g. &f2.5&7), or &fremove&7.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.swingAnimation", "&7Enter type: &fDEFAULT&7, &fBOW&7, &fSPEAR&7, &fTOTEM&7, &fCROSSBOW&7, or &fremove&7.");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.piercingWeapon", "&7Enter &ftrue &7or &ffalse&7, or &fremove&7.");
+              getFileConfig("messages").addDefault("messages.itemeditor.value.removed", "&a%label% removed.");
+              getFileConfig("messages").addDefault("messages.itemeditor.value.set", "&a%label% set to &f%value%");
+              getFileConfig("messages").addDefault("messages.itemeditor.rarity.removed", "&aRarity removed.");
+              getFileConfig("messages").addDefault("messages.itemeditor.rarity.invalid", "&cUnknown rarity. Options: &f%options%");
+              getFileConfig("messages").addDefault("messages.itemeditor.rarity.set", "&aRarity set to &f%value%");
+              getFileConfig("messages").addDefault("messages.itemeditor.cooldown.invalidNumber", "&cEnter a number (e.g. 2.5 for 2.5 seconds).");
+              getFileConfig("messages").addDefault("messages.itemeditor.cooldown.negative", "&cCooldown must be 0 or greater.");
+              getFileConfig("messages").addDefault("messages.itemeditor.cooldown.set", "&aUse cooldown set to &f%value%s");
+              getFileConfig("messages").addDefault("messages.itemeditor.animation.invalid", "&cUnknown animation type. Options: &fDEFAULT, BOW, SPEAR, TOTEM, CROSSBOW");
+              getFileConfig("messages").addDefault("messages.itemeditor.piercing.invalid", "&cEnter &ftrue &cor &ffalse&c.");
+              getFileConfig("messages").addDefault("messages.itemeditor.color.invalid", "&cInvalid color. Use &fR,G,B &c(0-255) or a hex like &f#FF8800&c.");
+              getFileConfig("messages").addDefault("messages.itemeditor.hide.invalid", "&cUnknown flag. Options: &f%options%");
+              getFileConfig("messages").addDefault("messages.itemeditor.hide.updated", "&a%flag% is now %state%");
+              getFileConfig("messages").addDefault("messages.itemeditor.pages.updated", "&aPages updated.");
+              getFileConfig("messages").addDefault("messages.itemeditor.ingredients.updated", "&aIngredients updated. &7(Recipe changes apply after a restart/reload.)");
+              getFileConfig("messages").addDefault("messages.itemeditor.lists.unknownCommand", "&cUnknown command. Use &f#ADD&c, &f#SET&c, &f#REMOVE &cor &f#CLEAR&c.");
+              getFileConfig("messages").addDefault("messages.itemeditor.lists.emptyLine", "&cThat line is empty.");
+              getFileConfig("messages").addDefault("messages.itemeditor.lists.validation", "&c%error%");
+              getFileConfig("messages").addDefault("messages.itemeditor.recipe.type.set", "&aRecipe type set to &f%type%&a. &7(Recipe changes apply after a restart/reload.)");
+              getFileConfig("messages").addDefault("messages.itemeditor.recipe.disabled", "&aRecipe disabled.");
+              getFileConfig("messages").addDefault("messages.itemeditor.recipe.shape.removed", "&aRecipe shape removed.");
+              getFileConfig("messages").addDefault("messages.itemeditor.recipe.shape.invalid", "&cInvalid shape. Use 1-3 rows of 1-3 characters, all the same length. Example: &f__W|_W_|S__");
+              getFileConfig("messages").addDefault("messages.itemeditor.recipe.shape.set", "&aRecipe shape set to &f%shape%&a. &7(Recipe changes apply after a restart/reload.)");
+              getFileConfig("messages").addDefault("messages.itemeditor.create.invalidId", "&cThe id can only contain letters, numbers, '_' and '-'.");
+              getFileConfig("messages").addDefault("messages.itemeditor.create.duplicate", "&cAn item with that id already exists.");
+              getFileConfig("messages").addDefault("messages.itemeditor.create.success", "&aItem created! (only the ID for now, edit it to be useful)");
+              getFileConfig("messages").addDefault("messages.itemeditor.rebuild.failed", "&cCouldn't rebuild the item, check the console for details.");
               getFileConfig("messages").addDefault("messages.itemeditor.stats.success", "&aYou successfully set the stats value!");
               getFileConfig("messages").addDefault("messages.itemeditor.stats.info", "&rEnter the stat value");
               getFileConfig("messages").addDefault("messages.itemeditor.createItem", "&rPlease send the id/name of the item");
@@ -272,12 +325,24 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.mobEditor.rename.success", "&aSuccessfully renamed mob.");
               getFileConfig("messages").addDefault("messages.mobEditor.rename.info", "&rEnter the new name for the mob.");
               getFileConfig("messages").addDefault("messages.mobEditor.customName.rename.success", "&aSuccessfully set the custom name of the mob.");
+              getFileConfig("messages").addDefault("messages.mobEditor.cancelHint", "&7Type &acancel&7 to go back.");
+              getFileConfig("messages").addDefault("messages.mobEditor.spawnPoint.removed", "&aRemoved spawn point #%count%");
+              getFileConfig("messages").addDefault("messages.mobEditor.spawnPoint.added", "&aAdded spawn point #%count% at %x%, %y%, %z%");
+              getFileConfig("messages").addDefault("messages.mobEditor.delete.confirm", "&cClick &fDelete Mob &cagain to permanently delete &f%mob%&c.");
+              getFileConfig("messages").addDefault("messages.mobEditor.delete.success", "&aDeleted mob &f%mob%&a.");
+              getFileConfig("messages").addDefault("messages.mobEditor.number.allowedRange", "&7Allowed range: &f%min% - %max%&7. Type &acancel&7 to go back.");
+              getFileConfig("messages").addDefault("messages.mobEditor.create.invalidId", "&cUse only letters, numbers, - and _ (max 32 characters). Try again or type &acancel&c.");
+              getFileConfig("messages").addDefault("messages.mobEditor.create.duplicate", "&cA mob with that ID already exists. Try another or type &acancel&c.");
 
               // ======================================================================
               // GENERAL COMMAND MESSAGES
               // ======================================================================
               getFileConfig("messages").addDefault("messages.general.onlyPlayers", "&cThis command can only be used by players.");
               getFileConfig("messages").addDefault("messages.general.consoleNoPermission", "&cYou don't have permission.");
+              getFileConfig("messages").addDefault("messages.ban.invalidDuration", "&cInvalid duration format. Use something like '1d2h30m' (days, hours, minutes).");
+              getFileConfig("messages").addDefault("messages.ban.kick", "&cYou have been temporarily banned for %duration%.\nReason: %reason%\nExpires: %expires%");
+              getFileConfig("messages").addDefault("messages.ban.temporary.success", "&aTemporarily banned %player% for %duration%. Reason: %reason%");
+              getFileConfig("messages").addDefault("messages.lootTable.exists", "&7This block has loot table &e%table%");
 
               // ======================================================================
               // EDITOR COMMAND
@@ -338,6 +403,7 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.party.list.name", "&e&l%name%");
               getFileConfig("messages").addDefault("messages.party.list.leader", "&7Leader: &6%leader%");
               getFileConfig("messages").addDefault("messages.party.list.members", "&7Members:");
+              getFileConfig("messages").addDefault("messages.party.list.member", "%status%%player%%role%");
               getFileConfig("messages").addDefault("messages.party.disband.notInParty", "&cYou are not in a party.");
               getFileConfig("messages").addDefault("messages.party.disband.notLeader", "&cOnly the party leader can disband the party.");
               getFileConfig("messages").addDefault("messages.party.unknown", "&cUnknown party subcommand: %sub%");
@@ -376,6 +442,7 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.mobs.removeSpawn.notFound", "&cNo spawn point with that number.");
               getFileConfig("messages").addDefault("messages.mobs.listSpawns.usage", "&cUsage: /mobs listspawns <mob>");
               getFileConfig("messages").addDefault("messages.mobs.listSpawns.empty", "&7No spawn points for &f%mob%");
+              getFileConfig("messages").addDefault("messages.mobs.listSpawns.entry", "&f%number%. &7%point%");
 
               // ======================================================================
               // MESSAGE COMMANDS (msg, broadcast, discord)
@@ -385,6 +452,9 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.message.sent", "&c[&a%sender% &2-> &a%receiver%&c] &f%message%");
               getFileConfig("messages").addDefault("messages.message.received", "&c[&a%sender% &2-> &a%receiver%&c] &f%message%");
               getFileConfig("messages").addDefault("messages.broadcast.specifyMessage", "&c[!] Please specify the message to broadcast");
+              getFileConfig("messages").addDefault("messages.broadcast.blankLine", "&7 ");
+              getFileConfig("messages").addDefault("messages.broadcast.border", "<gradient:#ff8480:#ff8670> -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=--=-=-=-=-=-=-=-=-</gradient>");
+              getFileConfig("messages").addDefault("messages.broadcast.title", "&c&lʙʀᴏᴀᴅᴄᴀꜱᴛ");
               getFileConfig("messages").addDefault("messages.discord.link", "&a[!] &r&d<click:open_url:'https://discord.gg/BUPSAhAy7W'>Our discord: https://discord.gg/BUPSAhAy7W</click>");
 
               // ======================================================================
@@ -409,6 +479,10 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.quest.missingItems", "&cYou don't have the required items.");
               getFileConfig("messages").addDefault("messages.quest.noLongerHaveItems", "&cYou no longer have the required items.");
               getFileConfig("messages").addDefault("messages.quest.levelRequired", "&cYou need to be at least Player Level &6%required%&c to take this quest.");
+              getFileConfig("messages").addDefault("messages.quest.levelRequirementMessages", List.of(
+                "&cYou need to be at least Player Level &6%required%&c to take this quest.",
+                "&7Your current Player Level is &e%playerLevel%&7; this quest requires &6%required%&7."
+              ));
               getFileConfig("messages").addDefault("messages.quest.rewardMoney", "&aYou have received %amount% coin!");
 
               // ======================================================================
@@ -433,10 +507,266 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.achievement.triggers.addPrompt", "&7Enter the trigger type (kill, mine, craft, fish, levelUp, death, join, money):");
               getFileConfig("messages").addDefault("messages.achievement.triggers.countPrompt", "&7Enter the count for %type% trigger:");
               getFileConfig("messages").addDefault("messages.achievement.triggers.added", "&aTrigger &e%type% &aadded with count %count%!");
-              getFileConfig("messages").addDefault("messages.achievement.triggers.invalid", "&cInvalid trigger type!");
+              getFileConfig("messages").addDefault("messages.achievement.triggers.invalid", "&cInvalid trigger type! Valid: %types%");
               getFileConfig("messages").addDefault("messages.achievement.triggers.editPrompt", "&7Enter the new count for %type% trigger:");
               getFileConfig("messages").addDefault("messages.achievement.triggers.updated", "&aTrigger &e%type% &aupdated to count %count%!");
               getFileConfig("messages").addDefault("messages.achievement.triggers.deleted", "&aTrigger &e%type% &adeleted!");
+              getFileConfig("messages").addDefault("messages.achievement.achievementDelete.confirm", "&7Enter 'confirm' to delete achievement &e%id%:");
+              getFileConfig("messages").addDefault("messages.achievement.achievementDelete.success", "&aDeleted achievement &e%id% &a!");
+              getFileConfig("messages").addDefault("messages.achievement.creator.title", "&6&l[Achievement Creator]");
+              getFileConfig("messages").addDefault("messages.achievement.creator.invalidId", "&cInvalid ID! Use lowercase letters, numbers, and underscores.");
+              getFileConfig("messages").addDefault("messages.achievement.creator.invalidIcon", "&cInvalid material! Defaulting to PAPER.");
+              getFileConfig("messages").addDefault("messages.achievement.creator.invalidReward", "&cInvalid number! Defaulting to 0.");
+              getFileConfig("messages").addDefault("messages.achievement.creator.invalidFrame", "&cInvalid frame! Defaulting to task.");
+              getFileConfig("messages").addDefault("messages.achievement.creator.invalidBackground", "&cInvalid material! Skipping background.");
+              getFileConfig("messages").addDefault("messages.achievement.notFound", "&cAchievement not found!");
+              getFileConfig("messages").addDefault("messages.achievement.edit.invalidMaterial", "&cInvalid material!");
+              getFileConfig("messages").addDefault("messages.achievement.edit.invalidNumber", "&cInvalid number!");
+              getFileConfig("messages").addDefault("messages.achievement.edit.invalidFrame", "&cInvalid frame type!");
+              getFileConfig("messages").addDefault("messages.achievement.edit.backgroundRemoved", "&aBackground removed!");
+              getFileConfig("messages").addDefault("messages.achievement.triggers.invalidCount", "&cCount must be at least 1!");
+              getFileConfig("messages").addDefault("messages.achievement.triggers.invalidNumber", "&cInvalid number!");
+              getFileConfig("messages").addDefault("messages.achievement.triggers.duplicate", "&cA &f%type% &ctrigger already exists for this achievement!");
+
+              // Configurable sounds for important player feedback
+              getFileConfig("messages").addDefault("messages.sounds.success.enabled", true);
+              getFileConfig("messages").addDefault("messages.sounds.success.type", "ENTITY_EXPERIENCE_ORB_PICKUP");
+              getFileConfig("messages").addDefault("messages.sounds.success.volume", 0.7);
+              getFileConfig("messages").addDefault("messages.sounds.success.pitch", 1.3);
+              getFileConfig("messages").addDefault("messages.sounds.notification.enabled", true);
+              getFileConfig("messages").addDefault("messages.sounds.notification.type", "BLOCK_NOTE_BLOCK_PLING");
+              getFileConfig("messages").addDefault("messages.sounds.notification.volume", 0.7);
+              getFileConfig("messages").addDefault("messages.sounds.notification.pitch", 1.2);
+              getFileConfig("messages").addDefault("messages.sounds.error.enabled", false);
+              getFileConfig("messages").addDefault("messages.sounds.error.type", "BLOCK_NOTE_BLOCK_BASS");
+              getFileConfig("messages").addDefault("messages.sounds.error.volume", 0.7);
+              getFileConfig("messages").addDefault("messages.sounds.error.pitch", 0.8);
+              getFileConfig("messages").addDefault("messages.sounds.levelUp.enabled", true);
+              getFileConfig("messages").addDefault("messages.sounds.levelUp.type", "ENTITY_PLAYER_LEVELUP");
+              getFileConfig("messages").addDefault("messages.sounds.levelUp.volume", 1.0);
+              getFileConfig("messages").addDefault("messages.sounds.levelUp.pitch", 1.0);
+              getFileConfig("messages").addDefault("messages.sounds.achievement.enabled", true);
+              getFileConfig("messages").addDefault("messages.sounds.achievement.type", "ENTITY_PLAYER_LEVELUP");
+              getFileConfig("messages").addDefault("messages.sounds.achievement.volume", 1.0);
+              getFileConfig("messages").addDefault("messages.sounds.achievement.pitch", 1.5);
+              getFileConfig("messages").addDefault("messages.skill.levelup", "&a%skill% reached level %level%!");
+              getFileConfig("messages").addDefault("messages.skill.bossbar.title", "&a%skill% &7Lv. %level% &8| &f%xp%/%required% XP");
+              getFileConfig("messages").addDefault("messages.skill.levelup.title", "&6LEVEL UP!");
+              getFileConfig("messages").addDefault("messages.skill.levelup.subtitle", "&e%skill% &7is now level &a%level%");
+              getFileConfig("messages").addDefault("messages.playerLevel.levelup", "&6★ &fYou reached Player Level &a%level%&f!");
+              getFileConfig("messages").addDefault("messages.playerLevel.bossbar.title", "&6★ &fPlayer Level %level% &8| &f%xp%/%required% XP");
+              getFileConfig("messages").addDefault("messages.skillMenu.path.missingSkill", "&cThat skill does not exist.");
+              getFileConfig("messages").addDefault("messages.skillMenu.path.completed", "&aYou have already reached level %level%!");
+              getFileConfig("messages").addDefault("messages.skillMenu.path.reach", "&eReach level %level% in %skill% through gameplay.");
+              getFileConfig("messages").addDefault("messages.betterhud.usage", "&cUsage: /rpgcraft betterhud");
+              getFileConfig("messages").addDefault("messages.betterhud.noNearbyNpc", "&cNo nearby player Citizens NPC was found.");
+              getFileConfig("messages").addDefault("messages.betterhud.unresolvedNpc", "&cCould not resolve the nearby Citizens NPC.");
+              getFileConfig("messages").addDefault("messages.betterhud.updateFailed", "&cCould not update BetterHud. Check the server log for details.");
+              getFileConfig("messages").addDefault("messages.betterhud.success", "&aConfigured BetterHud to display each Citizens NPC's own skin in its entity-health popup.");
+              getFileConfig("messages").addDefault("messages.exampleGUI.listenerHint", "&eYou don't have to make another Listener; you can decide what you want here.");
+              getFileConfig("messages").addDefault("messages.exampleGUI.rightClick", "&eYou right-clicked this name tag!");
+
+              // Bank messages
+              getFileConfig("messages").addDefault("bank.deathTax.message", "&cYou lost &6%amount% &ccoins on death!");
+              getFileConfig("messages").addDefault("messages.bank.noCoinsToDeposit", "&cYou have no coins to deposit!");
+              getFileConfig("messages").addDefault("messages.bank.depositSuccess", "&aDeposited &6%amount% &acoins into the bank!");
+              getFileConfig("messages").addDefault("messages.bank.empty", "&cThe bank is empty!");
+              getFileConfig("messages").addDefault("messages.bank.withdrawSuccess", "&aWithdrew &6%amount% &acoins from the bank!");
+
+              // Shop messages
+              getFileConfig("messages").addDefault("messages.shop.databaseNotLoaded", "&cThe shops database is not loaded.");
+              getFileConfig("messages").addDefault("messages.shop.notConfigured", "&cNo shop is configured for NPC: %npc%");
+              getFileConfig("messages").addDefault("messages.shop.buy.disabled", "&cYou cannot buy this item.");
+              getFileConfig("messages").addDefault("messages.shop.buy.notForSale", "&cThis item is not for sale.");
+              getFileConfig("messages").addDefault("messages.shop.buy.insufficientFunds", "&cYou don't have enough money.");
+              getFileConfig("messages").addDefault("messages.shop.itemNotLoaded", "&cThis shop item could not be loaded.");
+              getFileConfig("messages").addDefault("messages.shop.buy.success", "&aPurchased %amount% item(s) for %price% coins.");
+              getFileConfig("messages").addDefault("messages.shop.sell.disabled", "&cYou cannot sell this item.");
+              getFileConfig("messages").addDefault("messages.shop.sell.notBuying", "&cThis shop does not buy this item.");
+              getFileConfig("messages").addDefault("messages.shop.sell.insufficientItems", "&cYou don't have enough of this item.");
+              getFileConfig("messages").addDefault("messages.shop.sell.success", "&aSold %amount% item(s) for %price% coins.");
+
+              // Crafting messages
+              getFileConfig("messages").addDefault("messages.crafting.unknownStation", "&cUnknown crafting station: %station%");
+              getFileConfig("messages").addDefault("messages.crafting.combatLevelRequired", "&cYou need Combat Level %level% to craft this!");
+              getFileConfig("messages").addDefault("messages.crafting.coinsRequired", "&cYou need %amount% coins to craft this!");
+              getFileConfig("messages").addDefault("messages.crafting.ingredientRequired", "&cYou need %amount%x %item%!");
+              getFileConfig("messages").addDefault("messages.crafting.success", "&aSuccessfully crafted %item%!");
+
+              // Party system messages
+              getFileConfig("messages").addDefault("messages.party.system.alreadyInParty", "&cYou are already in a party!");
+              getFileConfig("messages").addDefault("messages.party.system.created", "&a&lParty Created!");
+              getFileConfig("messages").addDefault("messages.party.system.name", "&7Party: &e%name%");
+              getFileConfig("messages").addDefault("messages.party.system.createHint", "&7Use /rpgcraft party invite <player> to invite members.");
+              getFileConfig("messages").addDefault("messages.party.system.notInParty", "&cYou are not in a party!");
+              getFileConfig("messages").addDefault("messages.party.system.targetAlreadyInParty", "&c%player% is already in a party!");
+              getFileConfig("messages").addDefault("messages.party.system.full", "&cParty is full (max 5)!");
+              getFileConfig("messages").addDefault("messages.party.system.inviteReceived", "&e%player% &7invited you to their party!");
+              getFileConfig("messages").addDefault("messages.party.system.inviteAcceptHint", "&7Type &e/rpgcraft party accept&7 to join.");
+              getFileConfig("messages").addDefault("messages.party.system.noPendingInvite", "&cYou have no pending party invites!");
+              getFileConfig("messages").addDefault("messages.party.system.inviterOffline", "&cThe inviter is no longer online!");
+              getFileConfig("messages").addDefault("messages.party.system.inviterNotInParty", "&cThe inviter is no longer in a party!");
+              getFileConfig("messages").addDefault("messages.party.system.joined", "&a&lJoined Party!");
+              getFileConfig("messages").addDefault("messages.party.system.joinedName", "&7Party: &e%name%");
+              getFileConfig("messages").addDefault("messages.party.system.memberJoined", "&a%player% &7joined the party!");
+              getFileConfig("messages").addDefault("messages.party.system.leadershipTransferred", "&eParty leadership transferred to &6%player%");
+              getFileConfig("messages").addDefault("messages.party.system.disbanded", "&c&lParty Disbanded!");
+              getFileConfig("messages").addDefault("messages.party.system.left", "&cYou left the party.");
+              getFileConfig("messages").addDefault("messages.party.system.memberLeft", "&c%player% &7left the party.");
+              getFileConfig("messages").addDefault("messages.party.system.leaderOnly", "&cOnly the party leader can kick members!");
+              getFileConfig("messages").addDefault("messages.party.system.notMember", "&cThat player is not in your party!");
+              getFileConfig("messages").addDefault("messages.party.system.kicked", "&cYou were kicked from the party by &c%player%");
+              getFileConfig("messages").addDefault("messages.party.system.kickedMember", "&c%player% &7was kicked from the party.");
+              getFileConfig("messages").addDefault("messages.party.system.coinShare", "&7Party share: &6+%amount% coins");
+              getFileConfig("messages").addDefault("messages.party.system.invitePrompt", "&7Enter the name of the player to invite:");
+              getFileConfig("messages").addDefault("messages.party.system.playerNotFound", "&cPlayer not found or offline: %player%");
+              getFileConfig("messages").addDefault("messages.party.system.inviteDeclined", "&cYou declined the party invite from &e%player%");
+
+              // Boss messages
+              getFileConfig("messages").addDefault("messages.boss.alreadyActive", "&cA boss is already active!");
+              getFileConfig("messages").addDefault("messages.boss.spawned", "&c&l⚠ BOSS SPAWNED! ⚠");
+              getFileConfig("messages").addDefault("messages.boss.appeared", "&7%boss% has appeared!");
+              getFileConfig("messages").addDefault("messages.boss.unknown", "&cUnknown boss: %boss%");
+              getFileConfig("messages").addDefault("messages.boss.defeated", "&6&l[BOSS DEFEATED!]");
+              getFileConfig("messages").addDefault("messages.boss.reward", "%rank% &7You earned &6%amount% &7coins!");
+              getFileConfig("messages").addDefault("messages.boss.defeatedBroadcast", "&a&lThe boss has been defeated!");
+
+              // Enchantment editor chat prompts and responses
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.create.idPrompt", "&7Enter the ID for the new enchantment (letters, numbers, underscores only):");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.create.invalidId", "&cInvalid ID. Use only letters, numbers, '_' and '-'.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.create.duplicate", "&cAn enchantment with that ID already exists.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.create.success", "&aEnchantment created! Opening editor...");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.reload.success", "&aEnchantments reloaded!");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.notFound", "&cEnchantment not found!");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.invalidNumber", "&cInvalid number!");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.unknownMaterial", "&cUnknown material!");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.invalidType", "&cUse 'treasure' or 'normal'!");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.level.format", "&cFormat: <level> <property> <value>");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.level.example", "&7Example: 1 damage 5");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.level.updated", "&aLevel %level% property %property% set to %value%");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.level.invalidNumber", "&cInvalid level number!");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.level.removeFormat", "&cFormat: <level> <property>");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.level.removed", "&aRemoved level %level% property %property%");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.delete.confirm", "&cAre you sure you want to delete enchantment '%id%'?");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.delete.hint", "&7Type &ayes &7to confirm.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.delete.success", "&aEnchantment '%id%' deleted!");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.delete.cancelled", "&7Deletion cancelled.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.namePrompt", "&7Enter the display name (color codes allowed):");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.descriptionPrompt", "&7Enter the description (color codes allowed):");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.maxLevelPrompt", "&7Enter the max level (1-10):");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.iconPrompt", "&7Enter a material name (e.g. BLAZE_POWDER):");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.typePrompt", "&7Enter 'treasure' or 'normal':");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.levelPropertiesPrompt", "&7Enter level number, then property name, then value.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.removeLevelPropertyPrompt", "&7Enter level and property to remove.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.compatiblePrompt", "Enter #ADD <material>, #REMOVE <n>, #SET <n> <material>, or #CLEAR");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.conflictsPrompt", "Enter #ADD <enchant>, #REMOVE <n>, #SET <n> <enchant>, or #CLEAR");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.current", "&7Current: &f%value%   (type cancel to go back)");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.updated", "&a%label% updated!");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.listPrompt", "&7Editing %label% for %id%:");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.listHint", "&7%hint%");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.listCurrent", "&7Current: &f%value%");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.listEmpty", "&7Current: &7(not set)");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.cancelHint", "&7Type &fcancel &7to go back.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.usageAdd", "&cUsage: #ADD <value>");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.usageRemove", "&cUsage: #REMOVE <n>");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.usageSet", "&cUsage: #SET <n> <value>");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.invalidIndex", "&cInvalid index!");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.unknownCommand", "&cUnknown command. Use #ADD, #REMOVE, #SET, or #CLEAR.");
+
+              // Quest editor chat prompts and responses
+              getFileConfig("messages").addDefault("messages.questEditor.reloadSuccess", "&aQuests reloaded!");
+              getFileConfig("messages").addDefault("messages.questEditor.fileNotFound", "&cQuests file not found!");
+              getFileConfig("messages").addDefault("messages.questEditor.notFound", "&cQuest not found!");
+              getFileConfig("messages").addDefault("messages.questEditor.invalidNumber", "&cInvalid number!");
+              getFileConfig("messages").addDefault("messages.questEditor.stepNotFound", "&cStep %step% does not exist. Steps amount: %amount%");
+              getFileConfig("messages").addDefault("messages.questEditor.invalidStepType", "&cUse 'kill', 'get', or 'talkToNPC'!");
+              getFileConfig("messages").addDefault("messages.questEditor.create.npcPrompt", "&7Enter the NPC name that will offer this quest (no dots):");
+              getFileConfig("messages").addDefault("messages.questEditor.create.invalidNpc", "&cInvalid NPC name. Use only letters, numbers, '_' and '-'.");
+              getFileConfig("messages").addDefault("messages.questEditor.create.idPrompt", "&7Enter the quest ID (letters, numbers, underscores, hyphens only):");
+              getFileConfig("messages").addDefault("messages.questEditor.create.invalidId", "&cInvalid ID. Use only letters, numbers, '_' and '-'.");
+              getFileConfig("messages").addDefault("messages.questEditor.create.duplicate", "&cA quest with that ID already exists under this NPC.");
+              getFileConfig("messages").addDefault("messages.questEditor.create.success", "&aQuest created! Opening editor...");
+              getFileConfig("messages").addDefault("messages.questEditor.delete.confirm", "&cAre you sure you want to delete quest '%quest%' under NPC '%npc%'?");
+              getFileConfig("messages").addDefault("messages.questEditor.delete.hint", "&7Type &ayes &7to confirm.");
+              getFileConfig("messages").addDefault("messages.questEditor.delete.success", "&aQuest '%quest%' deleted!");
+              getFileConfig("messages").addDefault("messages.questEditor.delete.cancelled", "&7Deletion cancelled.");
+              getFileConfig("messages").addDefault("messages.questEditor.rename.invalidNpc", "&cInvalid NPC name!");
+              getFileConfig("messages").addDefault("messages.questEditor.rename.duplicate", "&cA quest with that ID already exists under NPC '%npc%'!");
+              getFileConfig("messages").addDefault("messages.questEditor.rename.success", "&aQuest moved to NPC '%npc%'!");
+              getFileConfig("messages").addDefault("messages.questEditor.location.removed", "&a%label% removed!");
+              getFileConfig("messages").addDefault("messages.questEditor.location.format", "&cFormat: world x y z");
+              getFileConfig("messages").addDefault("messages.questEditor.location.set", "&a%label% set!");
+              getFileConfig("messages").addDefault("messages.questEditor.location.invalidCoordinates", "&cInvalid coordinates!");
+              getFileConfig("messages").addDefault("messages.questEditor.input.current", "&7Current: &f%value%   (type cancel to go back)");
+              getFileConfig("messages").addDefault("messages.questEditor.input.updated", "&a%label% updated!");
+              getFileConfig("messages").addDefault("messages.questEditor.input.listPrompt", "&7Editing %label% for %quest%:");
+              getFileConfig("messages").addDefault("messages.questEditor.input.listHint", "&7%hint%");
+              getFileConfig("messages").addDefault("messages.questEditor.input.listFormat", "&7Format: &f%format%");
+              getFileConfig("messages").addDefault("messages.questEditor.input.listCurrent", "&7Current: &f%value%");
+              getFileConfig("messages").addDefault("messages.questEditor.input.listEmpty", "&7Current: &7(not set)");
+              getFileConfig("messages").addDefault("messages.questEditor.input.cancelHint", "&7Type &fcancel &7to go back.");
+              getFileConfig("messages").addDefault("messages.questEditor.input.usageAdd", "&cUsage: #ADD <value>");
+              getFileConfig("messages").addDefault("messages.questEditor.input.usageRemove", "&cUsage: #REMOVE <n>");
+              getFileConfig("messages").addDefault("messages.questEditor.input.usageSet", "&cUsage: #SET <n> <value>");
+              getFileConfig("messages").addDefault("messages.questEditor.input.invalidIndex", "&cInvalid index!");
+              getFileConfig("messages").addDefault("messages.questEditor.input.unknownCommand", "&cUnknown command. Use #ADD, #REMOVE, #SET, or #CLEAR.");
+              getFileConfig("messages").addDefault("messages.questEditor.input.namePrompt", "&7Enter the quest name (color codes allowed):");
+              getFileConfig("messages").addDefault("messages.questEditor.input.npcPrompt", "&7Enter the NPC name (no dots):");
+              getFileConfig("messages").addDefault("messages.questEditor.input.orderPrompt", "&7Enter the order number (0 = file order):");
+              getFileConfig("messages").addDefault("messages.questEditor.input.minLevelPrompt", "&7Enter the minimum level (0 = no requirement):");
+              getFileConfig("messages").addDefault("messages.questEditor.input.stepsAmountPrompt", "&7Enter the total number of steps (1-20):");
+              getFileConfig("messages").addDefault("messages.questEditor.input.questLocationPrompt", "&7Enter location: world x y z");
+              getFileConfig("messages").addDefault("messages.questEditor.input.stepTypePrompt", "&7Enter step type: kill, get, or talkToNPC:");
+              getFileConfig("messages").addDefault("messages.questEditor.input.valuePrompt", "&7Enter the required value (amount):");
+              getFileConfig("messages").addDefault("messages.questEditor.input.entityPrompt", "&7Enter entity type (e.g. spider, zombie) or NPC name:");
+              getFileConfig("messages").addDefault("messages.questEditor.input.itemPrompt", "&7Enter item material (e.g. STRING, IRON_INGOT):");
+              getFileConfig("messages").addDefault("messages.questEditor.input.stepNpcPrompt", "&7Enter the NPC name:");
+              getFileConfig("messages").addDefault("messages.questEditor.input.stepLocationPrompt", "&7Enter location: world x y z (or 'remove'):");
+              getFileConfig("messages").addDefault("messages.questEditor.input.rewardsPrompt", "Enter #ADD <reward>, #REMOVE <n>, #SET <n> <reward>, or #CLEAR");
+              getFileConfig("messages").addDefault("messages.questEditor.input.rewardsFormat", "Enter rewards as ID:amount (e.g. DIAMOND:5, money:100)");
+              getFileConfig("messages").addDefault("messages.questEditor.input.dialoguePrompt", "Enter #ADD <line>, #REMOVE <n>, #SET <n> <line>, or #CLEAR");
+              getFileConfig("messages").addDefault("messages.questEditor.input.dialogueFormat", "Dialogue lines with color codes (e.g. &e[NPC] &fHello!)");
+              getFileConfig("messages").addDefault("messages.questEditor.input.removeItemsPrompt", "Enter #ADD <ID:amount>, #REMOVE <n>, #SET <n> <ID:amount>, or #CLEAR");
+              getFileConfig("messages").addDefault("messages.questEditor.input.removeItemsFormat", "Items taken from player (e.g. STRING:10)");
+              getFileConfig("messages").addDefault("messages.questEditor.input.giveItemsPrompt", "Enter #ADD <ID:amount>, #REMOVE <n>, #SET <n> <ID:amount>, or #CLEAR");
+              getFileConfig("messages").addDefault("messages.questEditor.input.giveItemsFormat", "Items given to player (e.g. DIAMOND:1, money:100)");
+
+              // In-game configuration menu feedback
+              getFileConfig("messages").addDefault("messages.configMenu.noPermission", "&cYou don't have permission to access the config menu!");
+              getFileConfig("messages").addDefault("messages.configMenu.reloaded", "&aConfiguration reloaded!");
+              getFileConfig("messages").addDefault("messages.configMenu.prefix.prompt", "&7Enter the new server prefix:");
+              getFileConfig("messages").addDefault("messages.configMenu.prefix.updated", "&aPrefix updated!");
+              getFileConfig("messages").addDefault("messages.configMenu.general.hunger", "&aHunger removal %state%!");
+              getFileConfig("messages").addDefault("messages.configMenu.general.autoMod", "&aAuto-mod %state%!");
+              getFileConfig("messages").addDefault("messages.configMenu.general.vanillaSpawning", "&aVanilla spawning removal %state%!");
+              getFileConfig("messages").addDefault("messages.configMenu.stats.prompt", "&7Enter the new default value for %stat%:");
+              getFileConfig("messages").addDefault("messages.configMenu.stats.updated", "&a%stat% default set to %value%!");
+              getFileConfig("messages").addDefault("messages.configMenu.invalidNumber", "&cInvalid number!");
+              getFileConfig("messages").addDefault("messages.configMenu.bank.taxToggle", "&aDeath tax %state%!");
+              getFileConfig("messages").addDefault("messages.configMenu.bank.percentPrompt", "&7Enter the death tax percentage (0-100):");
+              getFileConfig("messages").addDefault("messages.configMenu.bank.percentUpdated", "&aDeath tax percent set to %value%%!");
+              getFileConfig("messages").addDefault("messages.configMenu.bank.maxLossPrompt", "&7Enter the maximum coin loss on death (0 = no cap):");
+              getFileConfig("messages").addDefault("messages.configMenu.bank.maxLossUpdated", "&aDeath tax max loss set to %value%!");
+              getFileConfig("messages").addDefault("messages.configMenu.display.sidebarToggle", "&aSidebar %state%!");
+              getFileConfig("messages").addDefault("messages.configMenu.display.actionbarToggle", "&aActionbar %state%!");
+              getFileConfig("messages").addDefault("messages.configMenu.display.titlePrompt", "&7Enter the new sidebar title:");
+              getFileConfig("messages").addDefault("messages.configMenu.display.titleUpdated", "&aSidebar title updated!");
+              getFileConfig("messages").addDefault("messages.configMenu.items.unbreakableToggle", "&aUnbreakable items %state%!");
+              getFileConfig("messages").addDefault("messages.configMenu.items.removeRecipesToggle", "&aRemove default recipes %state%!");
+              getFileConfig("messages").addDefault("messages.configMenu.items.vanillaSpawningToggle", "&aVanilla mob spawning %state%!");
+              getFileConfig("messages").addDefault("messages.configMenu.items.vanillaAdvancementsToggle", "&aRemove vanilla advancements %state%!");
+              getFileConfig("messages").addDefault("messages.configMenu.items.backgroundPrompt", "&7Enter the background material name (e.g., GRAY_STAINED_GLASS_PANE):");
+              getFileConfig("messages").addDefault("messages.configMenu.items.invalidMaterial", "&cInvalid material name! Use the Minecraft material ID (e.g., GRAY_STAINED_GLASS_PANE).");
+              getFileConfig("messages").addDefault("messages.configMenu.items.backgroundSet", "&aAchievements GUI background set to %material%!");
+              getFileConfig("messages").addDefault("messages.configMenu.playerLevel.enabledToggle", "&aPlayer level system %state%!");
+              getFileConfig("messages").addDefault("messages.configMenu.playerLevel.maxPrompt", "&7Enter the maximum player level:");
+              getFileConfig("messages").addDefault("messages.configMenu.playerLevel.maxSet", "&aMax player level set to %value%!");
+              getFileConfig("messages").addDefault("messages.configMenu.playerLevel.basePrompt", "&7Enter the base XP requirement:");
+              getFileConfig("messages").addDefault("messages.configMenu.playerLevel.baseSet", "&aBase XP set to %value%!");
+              getFileConfig("messages").addDefault("messages.configMenu.playerLevel.perLevelPrompt", "&7Enter the XP per level:");
+              getFileConfig("messages").addDefault("messages.configMenu.playerLevel.perLevelSet", "&aXP per level set to %value%!");
+              getFileConfig("messages").addDefault("messages.configMenu.playerLevel.multiplierPrompt", "&7Enter the XP multiplier:");
+              getFileConfig("messages").addDefault("messages.configMenu.playerLevel.multiplierSet", "&aXP multiplier set to %value%!");
               copyMissingDefaults(getFileConfig("messages"));
             }
             break;

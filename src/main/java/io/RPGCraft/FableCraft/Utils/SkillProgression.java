@@ -4,6 +4,7 @@ package io.RPGCraft.FableCraft.Utils;
 import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.Utils.skript.onSkillXPGain;
 import io.RPGCraft.FableCraft.core.PlayerLevel.PlayerLevel;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -157,17 +158,14 @@ public final class SkillProgression implements Listener {
       skill + ".name", skill
     );
 
-    String title = config.getString(
+    String fallback = config.getString(
       "display.bossbar.title",
       "&a%skill% &7Lv. %level% &8| &f%xp%/%required% XP"
     );
 
-    title = title
-      .replace("%skill%", skillName)
-      .replace("%level%", String.valueOf(level))
-      .replace("%xp%", format(xp))
-      .replace("%required%", format(required))
-      .replace("%max-level%", String.valueOf(maxLevel));
+    String title = yamlGetter.formatMessage("messages.skill.bossbar.title", player, true, fallback,
+      Map.of("skill", skillName, "level", level, "xp", format(xp),
+        "required", format(required), "max-level", maxLevel));
 
     BossBar bar = BARS.get(uuid);
 
@@ -216,22 +214,20 @@ public final class SkillProgression implements Listener {
         skill + ".name", skill
       );
 
-      String title = config.getString(
+      String titleFallback = config.getString(
         "display.levelup.title", "&6LEVEL UP!"
       );
 
-      String subtitle = config.getString(
+      String subtitleFallback = config.getString(
         "display.levelup.subtitle",
         "&e%skill% &7is now level &a%level%"
       );
 
-      title = title
-        .replace("%skill%", skillName)
-        .replace("%level%", String.valueOf(level));
-
-      subtitle = subtitle
-        .replace("%skill%", skillName)
-        .replace("%level%", String.valueOf(level));
+      Map<String, ?> placeholders = Map.of("skill", skillName, "level", level);
+      String title = yamlGetter.formatMessage("messages.skill.levelup.title", player, true,
+        titleFallback, placeholders);
+      String subtitle = yamlGetter.formatMessage("messages.skill.levelup.subtitle", player, true,
+        subtitleFallback, placeholders);
 
       long fadeIn = Math.max(
         0, config.getLong("display.levelup.fade-in-ticks", 10)
@@ -280,18 +276,13 @@ public final class SkillProgression implements Listener {
     }
 
     if (config.getBoolean("display.levelup.chat.enabled", true)) {
-      String message = config.getString(
+      String fallback = config.getString(
         "display.levelup.chat.message",
         "&a%skill% reached level %level%!"
       );
 
-      message = message
-        .replace("%skill%", config.getString(
-          skill + ".name", skill
-        ))
-        .replace("%level%", String.valueOf(level));
-
-      player.sendMessage(MM(message));
+      yamlGetter.sendMessage(player, "messages.skill.levelup", fallback,
+        Map.of("skill", config.getString(skill + ".name", skill), "level", level));
     }
   }
 

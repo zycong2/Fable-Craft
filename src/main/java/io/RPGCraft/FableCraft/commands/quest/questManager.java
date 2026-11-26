@@ -21,9 +21,11 @@ import org.bukkit.inventory.ItemStack;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -51,6 +53,7 @@ public class questManager {
 
   /** The node between the NPC name and the quest id: npc.quest.questId */
   private static final String QUEST_NODE = "quest";
+  private static final String SELECTED_QUEST_KEY = "selected_quest";
 
   // ------------------------------------------------------------------
   // Quest lookup: questId -> "NpcName.quest.questId"
@@ -172,12 +175,66 @@ public class questManager {
   }
 
   public static List<String> getActiveQuests(Player p) {
-    return readList("quests", p);
+    List<String> active = readList("quests", p);
+    Set<String> completed = new HashSet<>();
+    for (String quest : getCompletedQuests(p)) {
+      completed.add(normalizeId(quest));
+    }
+
+    if (active.removeIf(quest -> completed.contains(normalizeId(quest)))) {
+      writeList("quests", p, active);
+    }
+    return active;
   }
 
   public static List<String> getCompletedQuests(Player p) {
     // lowercase on purpose: NamespacedKey rejects uppercase characters
     return readList("completed_quests", p);
+  }
+
+  /** Selected quest for tracking, falling back to the first active quest. */
+  public static String getSelectedQuest(Player p) {
+    List<String> active = getActiveQuests(p);
+    if (active.isEmpty()) return null;
+
+    String selected = getPlayerPDC(SELECTED_QUEST_KEY, p);
+    if (selected != null) {
+      String normalized = normalizeId(selected);
+      if (active.contains(normalized)) return normalized;
+    }
+    return active.get(0);
+  }
+
+  /** Select an active quest and notify Skript that the tracked quest changed. */
+  public static boolean selectQuest(Player p, String quest) {
+    String normalized = normalizeId(quest);
+    if (!getActiveQuests(p).contains(normalized)) return false;
+
+    PDCHelper.setPlayerPDC(SELECTED_QUEST_KEY, p, normalized);
+    Bukkit.getPluginManager().callEvent(new onQuestUpdate(p, normalized,
+      stepLocation(normalized, getStep(p, normalized))));
+    return true;
+  }
+
+  /** Remove an active quest and its progress. Returns false if it was not active. */
+  public static boolean disbandQuest(Player p, String quest) {
+    String normalized = normalizeId(quest);
+    List<String> active = getActiveQuests(p);
+    if (!active.remove(normalized)) return false;
+
+    String selected = getSelectedQuest(p);
+    writeList("quests", p, active);
+    PDCHelper.setPlayerPDC(normalized + ".step", p, null);
+    PDCHelper.setPlayerPDC(normalized + ".progress", p, null);
+
+    if (normalized.equals(selected)) {
+      if (active.isEmpty()) {
+        PDCHelper.setPlayerPDC(SELECTED_QUEST_KEY, p, null);
+      } else {
+        selectQuest(p, active.get(0));
+      }
+    }
+    return true;
   }
 
   /** Current step as a real int (0 if the player has no step stored). */
@@ -243,6 +300,10 @@ public class questManager {
 
     active.add(quest);
     writeList("quests", p, active);
+    String selected = getPlayerPDC(SELECTED_QUEST_KEY, p);
+    if (selected == null || !active.contains(normalizeId(selected))) {
+      PDCHelper.setPlayerPDC(SELECTED_QUEST_KEY, p, active.get(0));
+    }
     PDCHelper.setPlayerPDC(quest + ".step", p, "1");
     PDCHelper.setPlayerPDC(quest + ".progress", p, "0");
     p.sendMessage(yamlGetter.getMessage("messages.info.quests.start", p, true));
@@ -287,6 +348,7 @@ public class questManager {
 
   public static void finishedQuest(Player p, String quest) {
     quest = normalizeId(quest);
+    String selected = getSelectedQuest(p);
     p.sendMessage(yamlGetter.getMessage("messages.info.quests.completed", p, true));
 
     // "reward" (loot table name or list) or "rewards" - accept both.
@@ -315,6 +377,13 @@ public class questManager {
 
     // Always fire - even for quests without rewards.
     Bukkit.getPluginManager().callEvent(new onQuestComplete(p, quest));
+    if (quest.equals(selected)) {
+      if (active.isEmpty()) {
+        PDCHelper.setPlayerPDC(SELECTED_QUEST_KEY, p, null);
+      } else {
+        selectQuest(p, active.get(0));
+      }
+    }
   }
 
   // ------------------------------------------------------------------
@@ -475,24 +544,24 @@ public class questManager {
 
   /**
    * Sends a random configured message to the player when they are below the required level.
-   * Messages are configured in config.yml under playerLevel.level-requirement-messages.
+   * Messages are configured in messages.yml under messages.quest.levelRequirementMessages.
    * Supports %required% and %playerLevel% placeholders.
    */
   static void sendLevelRequirementMessage(Player p, int requiredLevel) {
-    List<String> messages = yamlManager.getInstance().getFileConfig("config")
-      .getStringList("playerLevel.level-requirement-messages");
+    List<String> messages = yamlManager.getInstance().getFileConfig("messages")
+      .getStringList("messages.quest.levelRequirementMessages");
 
-    // Fallback if no messages configured
     if (messages.isEmpty()) {
-      p.sendMessage(MM(yamlManager.getInstance().getFileConfig("messages").getString("messages.quest.levelRequired", "").replace("%required%", String.valueOf(requiredLevel))));
+      yamlGetter.sendMessage(p, "messages.quest.levelRequired",
+        "&cYou need level %required% to start this quest!", Map.of("required", requiredLevel));
       return;
     }
 
     String message = messages.get((int) (Math.random() * messages.size()));
-    message = message
-      .replace("%required%", String.valueOf(requiredLevel))
-      .replace("%playerLevel%", String.valueOf(PlayerLevel.getLevel(p)));
-    p.sendMessage(color(message));
+    yamlGetter.sendText(p, message, Map.of(
+      "required", requiredLevel,
+      "playerLevel", PlayerLevel.getLevel(p)
+    ), null);
   }
 
   /**

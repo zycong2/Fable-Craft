@@ -4,6 +4,7 @@ import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.Utils.ChatInputManager;
 import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -14,10 +15,9 @@ import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
-import static io.RPGCraft.FableCraft.RPGCraft.Colorize;
 
 /**
  * In-game configuration menu: allows players with permission to view and
@@ -33,7 +33,7 @@ public class ConfigMenu implements Listener {
 
   public static void openConfigMenu(Player p) {
     if (!p.hasPermission(PERMISSION)) {
-      p.sendMessage(Colorize("&cYou don't have permission to access the config menu!"));
+      sendConfigMessage(p, "noPermission", "&cYou don't have permission to access the config menu!");
       return;
     }
 
@@ -106,7 +106,7 @@ public class ConfigMenu implements Listener {
       .clickEvent(ctx -> {
         yamlManager.getInstance().setEditing(true);
         yamlManager.getInstance().loadData();
-        p.sendMessage(Colorize("&aConfiguration reloaded!"));
+        sendConfigMessage(p, "reloaded", "&aConfiguration reloaded!");
         openConfigMenu(p);
       }));
 
@@ -148,12 +148,12 @@ public class ConfigMenu implements Listener {
             "&eLeft-click to change")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the new server prefix:"));
+        sendConfigMessage(p, "prefix.prompt", "&7Enter the new server prefix:");
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           yamlManager.getInstance().setEditing(true);
           config.set("prefix", io.RPGCraft.FableCraft.RPGCraft.deMM(msg).toString());
           yamlManager.getInstance().saveData();
-          pl.sendMessage(Colorize("&aPrefix updated!"));
+          sendConfigMessage(pl, "prefix.updated", "&aPrefix updated!");
         });
       }));
 
@@ -168,7 +168,7 @@ public class ConfigMenu implements Listener {
         yamlManager.getInstance().setEditing(true);
         config.set("food.removeHunger", !removeHunger);
         yamlManager.getInstance().saveData();
-        p.sendMessage(Colorize("&aHunger removal " + (!removeHunger ? "enabled" : "disabled") + "!"));
+        sendConfigMessage(p, "general.hunger", "&aHunger removal %state%!", "state", !removeHunger ? "enabled" : "disabled");
         openGeneralConfig(p);
       }));
 
@@ -183,7 +183,7 @@ public class ConfigMenu implements Listener {
         yamlManager.getInstance().setEditing(true);
         config.set("autoMod.enabled", !autoMod);
         yamlManager.getInstance().saveData();
-        p.sendMessage(Colorize("&aAuto-mod " + (!autoMod ? "enabled" : "disabled") + "!"));
+        sendConfigMessage(p, "general.autoMod", "&aAuto-mod %state%!", "state", !autoMod ? "enabled" : "disabled");
         openGeneralConfig(p);
       }));
 
@@ -198,7 +198,8 @@ public class ConfigMenu implements Listener {
         yamlManager.getInstance().setEditing(true);
         config.set("mobs.removeAllVanillaSpawning", !removeVanillaSpawning);
         yamlManager.getInstance().saveData();
-        p.sendMessage(Colorize("&aVanilla spawning removal " + (!removeVanillaSpawning ? "enabled" : "disabled") + "!"));
+        sendConfigMessage(p, "general.vanillaSpawning", "&aVanilla spawning removal %state%!",
+          "state", !removeVanillaSpawning ? "enabled" : "disabled");
         openGeneralConfig(p);
       }));
 
@@ -244,16 +245,16 @@ public class ConfigMenu implements Listener {
               "&eLeft-click to change default")
         .clickEvent(ctx -> {
           p.closeInventory();
-          p.sendMessage(Colorize("&7Enter the new default value for " + stat + ":"));
+          sendConfigMessage(p, "stats.prompt", "&7Enter the new default value for %stat%:", "stat", stat);
           ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
             try {
               double value = Double.parseDouble(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
               yamlManager.getInstance().setEditing(true);
               config.set("stats." + stat + ".default", value);
               yamlManager.getInstance().saveData();
-              pl.sendMessage(Colorize("&a" + stat + " default set to " + value + "!"));
+              sendConfigMessage(pl, "stats.updated", "&a%stat% default set to %value%!", "stat", stat, "value", value);
             } catch (NumberFormatException e) {
-              pl.sendMessage(Colorize("&cInvalid number!"));
+              sendConfigMessage(pl, "invalidNumber", "&cInvalid number!");
             }
           });
         }));
@@ -313,7 +314,7 @@ public class ConfigMenu implements Listener {
         yamlManager.getInstance().setEditing(true);
         config.set("bank.deathTax.enabled", !deathTaxEnabled);
         yamlManager.getInstance().saveData();
-        p.sendMessage(Colorize("&aDeath tax " + (!deathTaxEnabled ? "enabled" : "disabled") + "!"));
+        sendConfigMessage(p, "bank.taxToggle", "&aDeath tax %state%!", "state", !deathTaxEnabled ? "enabled" : "disabled");
         openBankConfig(p);
       }));
 
@@ -325,7 +326,7 @@ public class ConfigMenu implements Listener {
             "&eLeft-click to change")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the death tax percentage (0-100):"));
+        sendConfigMessage(p, "bank.percentPrompt", "&7Enter the death tax percentage (0-100):");
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           try {
             double value = Double.parseDouble(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
@@ -333,9 +334,9 @@ public class ConfigMenu implements Listener {
             yamlManager.getInstance().setEditing(true);
             config.set("bank.deathTax.percent", value);
             yamlManager.getInstance().saveData();
-            pl.sendMessage(Colorize("&aDeath tax percent set to " + value + "%!"));
+            sendConfigMessage(pl, "bank.percentUpdated", "&aDeath tax percent set to %value%%!", "value", value);
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid number!"));
+            sendConfigMessage(pl, "invalidNumber", "&cInvalid number!");
           }
         });
       }));
@@ -348,16 +349,17 @@ public class ConfigMenu implements Listener {
             "&eLeft-click to change (0 = no cap)")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the maximum coin loss on death (0 = no cap):"));
+        sendConfigMessage(p, "bank.maxLossPrompt", "&7Enter the maximum coin loss on death (0 = no cap):");
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           try {
             int value = Integer.parseInt(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
             yamlManager.getInstance().setEditing(true);
             config.set("bank.deathTax.maxLoss", value);
             yamlManager.getInstance().saveData();
-            pl.sendMessage(Colorize("&aDeath tax max loss set to " + (value == 0 ? "no cap" : value + " coins") + "!"));
+            sendConfigMessage(pl, "bank.maxLossUpdated", "&aDeath tax max loss set to %value%!",
+              "value", value == 0 ? "no cap" : value + " coins");
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid number!"));
+            sendConfigMessage(pl, "invalidNumber", "&cInvalid number!");
           }
         });
       }));
@@ -390,12 +392,10 @@ public class ConfigMenu implements Listener {
     gui.setItem(0, new GUIItem()
       .material(Material.BOOK)
       .name("&7Skill Configuration")
-      .lore("&7Skills are configured in the",
+      .lore("&7Skill definitions are stored in the",
             "&7skills database folder.",
             "",
-            "&7Use /rpccraft to manage skills.",
-            "",
-            "&cAdvanced - edit YAML directly"));
+            "&7Edit the YAML files directly."));
 
     gui.setItem(4, new GUIItem()
       .material(Material.ARROW)
@@ -434,7 +434,7 @@ public class ConfigMenu implements Listener {
         yamlManager.getInstance().setEditing(true);
         config.set("sidebar.enabled", !sidebarEnabled);
         yamlManager.getInstance().saveData();
-        p.sendMessage(Colorize("&aSidebar " + (!sidebarEnabled ? "enabled" : "disabled") + "!"));
+        sendConfigMessage(p, "display.sidebarToggle", "&aSidebar %state%!", "state", !sidebarEnabled ? "enabled" : "disabled");
         openDisplayConfig(p);
       }));
 
@@ -448,7 +448,7 @@ public class ConfigMenu implements Listener {
         yamlManager.getInstance().setEditing(true);
         config.set("actionbar.enabled", !actionbarEnabled);
         yamlManager.getInstance().saveData();
-        p.sendMessage(Colorize("&aActionbar " + (!actionbarEnabled ? "enabled" : "disabled") + "!"));
+        sendConfigMessage(p, "display.actionbarToggle", "&aActionbar %state%!", "state", !actionbarEnabled ? "enabled" : "disabled");
         openDisplayConfig(p);
       }));
 
@@ -461,12 +461,12 @@ public class ConfigMenu implements Listener {
             "&eLeft-click to change")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the new sidebar title:"));
+        sendConfigMessage(p, "display.titlePrompt", "&7Enter the new sidebar title:");
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           yamlManager.getInstance().setEditing(true);
           config.set("sidebar.title", io.RPGCraft.FableCraft.RPGCraft.deMM(msg).toString());
           yamlManager.getInstance().saveData();
-          pl.sendMessage(Colorize("&aSidebar title updated!"));
+          sendConfigMessage(pl, "display.titleUpdated", "&aSidebar title updated!");
         });
       }));
 
@@ -508,7 +508,7 @@ public class ConfigMenu implements Listener {
         yamlManager.getInstance().setEditing(true);
         config.set("items.unbreakable.enabled", !unbreakable);
         yamlManager.getInstance().saveData();
-        p.sendMessage(Colorize("&aUnbreakable items " + (!unbreakable ? "enabled" : "disabled") + "!"));
+        sendConfigMessage(p, "items.unbreakableToggle", "&aUnbreakable items %state%!", "state", !unbreakable ? "enabled" : "disabled");
         openItemsMobsConfig(p);
       }));
 
@@ -522,7 +522,8 @@ public class ConfigMenu implements Listener {
         yamlManager.getInstance().setEditing(true);
         config.set("items.removeDefaultRecipes", !removeRecipes);
         yamlManager.getInstance().saveData();
-        p.sendMessage(Colorize("&aRemove default recipes " + (!removeRecipes ? "enabled" : "disabled") + "!"));
+        sendConfigMessage(p, "items.removeRecipesToggle", "&aRemove default recipes %state%!",
+          "state", !removeRecipes ? "enabled" : "disabled");
         openItemsMobsConfig(p);
       }));
 
@@ -537,7 +538,8 @@ public class ConfigMenu implements Listener {
         yamlManager.getInstance().setEditing(true);
         config.set("mobs.removeAllVanillaSpawning", !removeVanillaSpawning);
         yamlManager.getInstance().saveData();
-        p.sendMessage(Colorize("&aVanilla mob spawning " + (!removeVanillaSpawning ? "removed" : "restored") + "!"));
+        sendConfigMessage(p, "items.vanillaSpawningToggle", "&aVanilla mob spawning %state%!",
+          "state", !removeVanillaSpawning ? "removed" : "restored");
         openItemsMobsConfig(p);
       }));
 
@@ -555,7 +557,8 @@ public class ConfigMenu implements Listener {
         yamlManager.getInstance().setEditing(true);
         advConfig.set("removeVanilla", !removeVanillaAdvancements);
         yamlManager.getInstance().saveData();
-        p.sendMessage(Colorize("&aRemove vanilla advancements " + (!removeVanillaAdvancements ? "enabled" : "disabled") + "!"));
+        sendConfigMessage(p, "items.vanillaAdvancementsToggle", "&aRemove vanilla advancements %state%!",
+          "state", !removeVanillaAdvancements ? "enabled" : "disabled");
         openItemsMobsConfig(p);
       }));
 
@@ -577,18 +580,18 @@ public class ConfigMenu implements Listener {
             "&eLeft-click to change via chat")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the background material name (e.g., GRAY_STAINED_GLASS_PANE):"));
+        sendConfigMessage(p, "items.backgroundPrompt", "&7Enter the background material name (e.g., GRAY_STAINED_GLASS_PANE):");
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           String materialName = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().toUpperCase().trim();
           Material tested = Material.matchMaterial(materialName);
           if (tested == null || tested == Material.AIR) {
-            pl.sendMessage(Colorize("&cInvalid material name! Use the Minecraft material ID (e.g., GRAY_STAINED_GLASS_PANE)."));
+            sendConfigMessage(pl, "items.invalidMaterial", "&cInvalid material name! Use the Minecraft material ID (e.g., GRAY_STAINED_GLASS_PANE).");
             return;
           }
           yamlManager.getInstance().setEditing(true);
           advConfig.set("guiBackground", materialName);
           yamlManager.getInstance().saveData();
-          pl.sendMessage(Colorize("&aAchievements GUI background set to " + materialName + "!"));
+          sendConfigMessage(pl, "items.backgroundSet", "&aAchievements GUI background set to %material%!", "material", materialName);
         });
       }));
 
@@ -633,7 +636,7 @@ public class ConfigMenu implements Listener {
         yamlManager.getInstance().setEditing(true);
         config.set("playerLevel.enabled", !enabled);
         yamlManager.getInstance().saveData();
-        p.sendMessage(Colorize("&aPlayer level system " + (!enabled ? "enabled" : "disabled") + "!"));
+        sendConfigMessage(p, "playerLevel.enabledToggle", "&aPlayer level system %state%!", "state", !enabled ? "enabled" : "disabled");
         openPlayerLevelConfig(p);
       }));
 
@@ -645,16 +648,16 @@ public class ConfigMenu implements Listener {
             "&eLeft-click to change")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the maximum player level:"));
+        sendConfigMessage(p, "playerLevel.maxPrompt", "&7Enter the maximum player level:");
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           try {
             int value = Integer.parseInt(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
             yamlManager.getInstance().setEditing(true);
             config.set("playerLevel.max-level", value);
             yamlManager.getInstance().saveData();
-            pl.sendMessage(Colorize("&aMax player level set to " + value + "!"));
+            sendConfigMessage(pl, "playerLevel.maxSet", "&aMax player level set to %value%!", "value", value);
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid number!"));
+            sendConfigMessage(pl, "invalidNumber", "&cInvalid number!");
           }
         });
       }));
@@ -668,16 +671,16 @@ public class ConfigMenu implements Listener {
             "&eLeft-click to change")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the base XP requirement:"));
+        sendConfigMessage(p, "playerLevel.basePrompt", "&7Enter the base XP requirement:");
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           try {
             double value = Double.parseDouble(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
             yamlManager.getInstance().setEditing(true);
             config.set("playerLevel.base-xp", value);
             yamlManager.getInstance().saveData();
-            pl.sendMessage(Colorize("&aBase XP set to " + value + "!"));
+            sendConfigMessage(pl, "playerLevel.baseSet", "&aBase XP set to %value%!", "value", value);
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid number!"));
+            sendConfigMessage(pl, "invalidNumber", "&cInvalid number!");
           }
         });
       }));
@@ -691,16 +694,16 @@ public class ConfigMenu implements Listener {
             "&eLeft-click to change")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the XP per level:"));
+        sendConfigMessage(p, "playerLevel.perLevelPrompt", "&7Enter the XP per level:");
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           try {
             double value = Double.parseDouble(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
             yamlManager.getInstance().setEditing(true);
             config.set("playerLevel.xp-per-level", value);
             yamlManager.getInstance().saveData();
-            pl.sendMessage(Colorize("&aXP per level set to " + value + "!"));
+            sendConfigMessage(pl, "playerLevel.perLevelSet", "&aXP per level set to %value%!", "value", value);
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid number!"));
+            sendConfigMessage(pl, "invalidNumber", "&cInvalid number!");
           }
         });
       }));
@@ -714,16 +717,16 @@ public class ConfigMenu implements Listener {
             "&eLeft-click to change")
       .clickEvent(ctx -> {
         p.closeInventory();
-        p.sendMessage(Colorize("&7Enter the XP multiplier:"));
+        sendConfigMessage(p, "playerLevel.multiplierPrompt", "&7Enter the XP multiplier:");
         ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
           try {
             double value = Double.parseDouble(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
             yamlManager.getInstance().setEditing(true);
             config.set("playerLevel.xp-multiplier", value);
             yamlManager.getInstance().saveData();
-            pl.sendMessage(Colorize("&aXP multiplier set to " + value + "!"));
+            sendConfigMessage(pl, "playerLevel.multiplierSet", "&aXP multiplier set to %value%!", "value", value);
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid number!"));
+            sendConfigMessage(pl, "invalidNumber", "&cInvalid number!");
           }
         });
       }));
@@ -743,5 +746,13 @@ public class ConfigMenu implements Listener {
     }
 
     gui.open(p);
+  }
+
+  private static void sendConfigMessage(Player player, String key, String fallback, Object... replacements) {
+    Map<String, Object> placeholders = new HashMap<>();
+    for (int i = 0; i + 1 < replacements.length; i += 2) {
+      placeholders.put(String.valueOf(replacements[i]), replacements[i + 1]);
+    }
+    yamlGetter.sendMessage(player, "messages.configMenu." + key, fallback, placeholders);
   }
 }

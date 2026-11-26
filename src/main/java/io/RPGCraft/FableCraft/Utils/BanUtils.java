@@ -1,5 +1,7 @@
 package io.RPGCraft.FableCraft.Utils;
 
+import io.RPGCraft.FableCraft.RPGCraft;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
@@ -8,6 +10,7 @@ import org.bukkit.entity.Player;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Map;
 
 public class BanUtils {
   public static boolean tempBanPlayer(CommandSender sender, String targetName, String duration, String reason) {
@@ -16,7 +19,10 @@ public class BanUtils {
     try {
       banDuration = parseDuration(duration);
     } catch (IllegalArgumentException e) {
-      if (sender != null){ sender.sendMessage("Invalid duration format. Use something like '1d2h30m' (days, hours, minutes)"); }
+      if (sender != null) {
+        yamlGetter.sendMessage(sender, "messages.ban.invalidDuration",
+          "&cInvalid duration format. Use something like '1d2h30m' (days, hours, minutes).");
+      }
       return false;
     }
 
@@ -32,10 +38,11 @@ public class BanUtils {
     if (offlinePlayer.isOnline()) {
       Player onlinePlayer = offlinePlayer.getPlayer();
       if (onlinePlayer != null) {
-        String kickMessage = "You have been temporarily banned for " + formatDuration(banDuration) + ".\n";
-        kickMessage += "Reason: " + reason + "\n";
-        kickMessage += "Expires: " + expirationDate.toString();
-        onlinePlayer.kickPlayer(kickMessage);
+        String kickMessage = yamlGetter.formatMessage("messages.ban.kick",
+          onlinePlayer, true,
+          "&cYou have been temporarily banned for %duration%.\nReason: %reason%\nExpires: %expires%",
+          Map.of("duration", formatDuration(banDuration), "reason", String.valueOf(reason), "expires", expirationDate));
+        onlinePlayer.kickPlayer(RPGCraft.Colorize(kickMessage));
       }
     }
 
@@ -47,7 +54,11 @@ public class BanUtils {
       sender.getName()
     );
 
-    if (sender != null){ sender.sendMessage("Temporarily banned " + targetName + " for " + formatDuration(banDuration) + ". Reason: " + reason); }
+    if (sender != null) {
+      yamlGetter.sendMessage(sender, "messages.ban.temporary.success",
+        "&aTemporarily banned %player% for %duration%. Reason: %reason%",
+        Map.of("player", targetName, "duration", formatDuration(banDuration), "reason", String.valueOf(reason)));
+    }
     return true;
   }
 

@@ -6,7 +6,6 @@ import io.RPGCraft.FableCraft.core.Integrations.BetterHudIntegration;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import net.citizensnpcs.api.CitizensAPI;
 import net.citizensnpcs.api.npc.NPC;
-import net.citizensnpcs.trait.SkinTrait;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
@@ -16,14 +15,10 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.regex.Pattern;
 
-import static io.RPGCraft.FableCraft.RPGCraft.MM;
 import static io.RPGCraft.FableCraft.Utils.Utils.isCitizensNPC;
 
 public class betterhud implements CommandInterface {
-  private static final Pattern SKIN_NAME_PATTERN = Pattern.compile("[A-Za-z0-9_]{1,16}");
-
   @Override
   public boolean isEnabled() {
     return RPGCraft.IsBetterHud && RPGCraft.IsCitizen && BetterHudIntegration.isInitialized();
@@ -32,7 +27,7 @@ public class betterhud implements CommandInterface {
   @Override
   public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage("This command can only be used by players.");
+      sender.sendMessage(yamlGetter.getMessage("messages.general.onlyPlayers", null, true));
       return true;
     }
     if (!player.hasPermission("rpgcraft.npc")) {
@@ -40,7 +35,7 @@ public class betterhud implements CommandInterface {
       return true;
     }
     if (args.length != 0) {
-      player.sendMessage(MM("<red>Usage: /rpgcraft betterhud"));
+      yamlGetter.sendMessage(player, "messages.betterhud.usage", "&cUsage: /rpgcraft betterhud");
       return true;
     }
 
@@ -49,37 +44,23 @@ public class betterhud implements CommandInterface {
       .min(Comparator.comparingDouble(entity -> entity.getLocation().distanceSquared(player.getLocation())))
       .orElse(null);
     if (nearestEntity == null) {
-      player.sendMessage(MM("<red>No nearby player Citizens NPC was found."));
+      yamlGetter.sendMessage(player, "messages.betterhud.noNearbyNpc", "&cNo nearby player Citizens NPC was found.");
       return true;
     }
 
     NPC npc = CitizensAPI.getNPCRegistry().getNPC(nearestEntity);
     if (npc == null) {
-      player.sendMessage(MM("<red>Could not resolve the nearby Citizens NPC."));
+      yamlGetter.sendMessage(player, "messages.betterhud.unresolvedNpc", "&cCould not resolve the nearby Citizens NPC.");
       return true;
     }
 
-    SkinTrait skinTrait = npc.getOrAddTrait(SkinTrait.class);
-    String skinName = skinTrait.getSkinName();
-    if (skinName == null || skinName.isBlank()) {
-      String texture = skinTrait.getTexture();
-      if (texture != null && !texture.isBlank()) {
-        player.sendMessage(MM("<red>This NPC uses a custom texture without a Minecraft skin name, which BetterHud cannot resolve."));
-        return true;
-      }
-      skinName = npc.getName();
-    }
-    if (skinName == null || !SKIN_NAME_PATTERN.matcher(skinName).matches()) {
-      player.sendMessage(MM("<red>The nearest NPC does not have a valid Minecraft skin name."));
+    if (!BetterHudIntegration.configureNpcHeads()) {
+      yamlGetter.sendMessage(player, "messages.betterhud.updateFailed", "&cCould not update BetterHud. Check the server log for details.");
       return true;
     }
 
-    if (!BetterHudIntegration.addNpcSkin(skinName)) {
-      player.sendMessage(MM("<red>Could not update BetterHud. Check the server log for details."));
-      return true;
-    }
-
-    player.sendMessage(MM("<green>Added the head texture for <white>" + npc.getName() + "</white> to BetterHud's entity-health popup."));
+    yamlGetter.sendMessage(player, "messages.betterhud.success",
+      "&aConfigured BetterHud to display each Citizens NPC's own skin in its entity-health popup.");
     return true;
   }
 

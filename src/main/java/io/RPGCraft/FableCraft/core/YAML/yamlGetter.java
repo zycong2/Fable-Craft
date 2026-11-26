@@ -2,6 +2,7 @@ package io.RPGCraft.FableCraft.core.YAML;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -10,6 +11,8 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 import static io.RPGCraft.FableCraft.RPGCraft.*;
@@ -56,11 +59,95 @@ public class yamlGetter {
   }
 
   public static @NotNull Component getMessage(String path, Player target, boolean round) {
-    Object a = yamlManager.getInstance().getFileConfig("messages").get(path);
-    if (a == null) {
-      return MM("&cOption not found");
-    } else {
-      return MM(Placeholder.setPlaceholders(a.toString(), round, (Entity) target));
+    return getMessage(path, target, round, "&cOption not found");
+  }
+
+  public static @NotNull Component getMessage(
+    String path,
+    Player target,
+    boolean round,
+    String fallback
+  ) {
+    return MM(formatMessage(path, target, round, fallback, Map.of()));
+  }
+
+  public static @NotNull String formatMessage(
+    String path,
+    Player target,
+    boolean round,
+    String fallback,
+    Map<String, ?> placeholders
+  ) {
+    YamlConfiguration messages = yamlManager.getInstance().getFileConfig("messages");
+    String message = messages != null ? messages.getString(path, fallback) : fallback;
+    for (Map.Entry<String, ?> placeholder : placeholders.entrySet()) {
+      message = message.replace("%" + placeholder.getKey() + "%", String.valueOf(placeholder.getValue()));
+    }
+    if (target != null) {
+      message = Placeholder.setPlaceholders(message, round, (Entity) target);
+    }
+    return message;
+  }
+
+  public static void sendMessage(CommandSender target, String path, String fallback) {
+    sendMessage(target, path, fallback, Map.of(), null);
+  }
+
+  public static void sendMessage(
+    CommandSender target,
+    String path,
+    String fallback,
+    Map<String, ?> placeholders
+  ) {
+    sendMessage(target, path, fallback, placeholders, null);
+  }
+
+  public static void sendMessage(
+    CommandSender target,
+    String path,
+    String fallback,
+    Map<String, ?> placeholders,
+    String soundCategory
+  ) {
+    Player player = target instanceof Player targetPlayer ? targetPlayer : null;
+    target.sendMessage(MM(formatMessage(path, player, true, fallback, placeholders)));
+    if (soundCategory != null) {
+      if (player != null) playSound(player, soundCategory);
+    }
+  }
+
+  public static void sendText(
+    Player target,
+    String message,
+    Map<String, ?> placeholders,
+    String soundCategory
+  ) {
+    target.sendMessage(MM(formatText(message, target, placeholders)));
+    if (soundCategory != null) playSound(target, soundCategory);
+  }
+
+  private static String formatText(String message, Player target, Map<String, ?> placeholders) {
+    for (Map.Entry<String, ?> placeholder : placeholders.entrySet()) {
+      message = message.replace("%" + placeholder.getKey() + "%", String.valueOf(placeholder.getValue()));
+    }
+    return Placeholder.setPlaceholders(message, true, (Entity) target);
+  }
+
+  public static void playSound(Player target, String category) {
+    YamlConfiguration messages = yamlManager.getInstance().getFileConfig("messages");
+    String path = "messages.sounds." + category;
+    if (messages == null || !messages.getBoolean(path + ".enabled", false)) return;
+
+    String soundName = messages.getString(path + ".type", "ENTITY_EXPERIENCE_ORB_PICKUP");
+    try {
+      target.playSound(
+        target.getLocation(),
+        org.bukkit.Sound.valueOf(soundName.toUpperCase(Locale.ROOT)),
+        (float) messages.getDouble(path + ".volume", 0.7),
+        (float) messages.getDouble(path + ".pitch", 1.2)
+      );
+    } catch (IllegalArgumentException ex) {
+      Bukkit.getLogger().warning("Invalid message sound '" + soundName + "' at " + path + ".type");
     }
   }
 

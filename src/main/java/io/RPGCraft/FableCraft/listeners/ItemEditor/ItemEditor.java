@@ -9,7 +9,6 @@ import io.RPGCraft.FableCraft.core.Stats.Stats;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -25,6 +24,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -54,6 +54,7 @@ public class ItemEditor {
   private static final Set<String> NON_NEGATIVE_STATS = Set.of("Durability", "MinLevel");
 
   private record StatIcon(Material material, String color) {}
+  private record PromptMessage(String key, String fallback, Map<String, ?> placeholders) {}
 
   private static final Map<String, StatIcon> STAT_ICONS = Map.of(
     "Health", new StatIcon(Material.IRON_CHESTPLATE, "&c"),
@@ -100,7 +101,7 @@ public class ItemEditor {
 
     inv.setItem(10, button("&dLore", Material.BOOK, "Add, change or remove lore lines. Colors too!",
       p -> startInput(p, "messages.itemeditor.lore.info",
-        "&7Also: &f#CLEAR &7removes all lore lines.",
+        prompt("lore", "&7Also: &f#CLEAR &7removes all lore lines."),
         n -> current(n, "lore"), ItemEditor::handleLore)));
 
     inv.setItem(11, button("&aItem Type", Material.COW_SPAWN_EGG, "Define the material of the item.",
@@ -113,23 +114,23 @@ public class ItemEditor {
 
     inv.setItem(13, button("&6Rarity", Material.NETHER_STAR, "Pick the rarity shown at the bottom of the lore.",
       p -> startInput(p, null,
-        "&7Enter a rarity: &f" + rarityNames() + "&7, or &fremove&7.",
+        prompt("rarity", "&7Enter a rarity: &f%values%&7, or &fremove&7.", "values", rarityNames()),
         n -> current(n, "rarity"), ItemEditor::setRarity)));
 
     inv.setItem(14, button("&eGroup", Material.CHEST, "Set the group of the item (swords, food, ...).",
       p -> startInput(p, null,
-        "&7Enter a group name, or &fremove&7.",
+        prompt("group", "&7Enter a group name, or &fremove&7."),
         n -> current(n, "group"),
         (pl, key, in) -> setText(pl, key, in, "group", "Group"))));
 
     inv.setItem(15, button("&5Enchantments", Material.ENCHANTED_BOOK, "Add, change or remove enchantments.",
       p -> startInput(p, "messages.itemeditor.enchants.info",
-        "&7Level &f0 &7removes the enchantment.",
+        prompt("enchantments", "&7Level &f0 &7removes the enchantment."),
         n -> current(n, "enchantments"), ItemEditor::editEnchantment)));
 
     inv.setItem(16, button("&3Hide Flags", Material.ENDER_EYE, "Toggle which tooltip parts are hidden.",
       p -> startInput(p, null,
-        "&7Enter a flag to toggle it: &f" + flagNames(),
+        prompt("hideFlags", "&7Enter a flag to toggle it: &f%values%", "values", flagNames()),
         n -> current(n, "hide"), ItemEditor::toggleHideFlag)));
 
     // ---------------- Row 2: stats (built from RPGCraft.itemStats) ----------------
@@ -146,7 +147,7 @@ public class ItemEditor {
 
       inv.setItem(slot++, button(icon.color() + label, icon.material(), "Define " + label + " stats.",
         p -> startInput(p, "messages.itemeditor.stats.info",
-          "&7Decimals are allowed. Type &fremove &7to delete the stat.",
+          prompt("stats", "&7Decimals are allowed. Type &fremove &7to delete the stat."),
           n -> current(n, stat),
           (pl, key, in) -> updateStat(pl, key, stat, in))));
     }
@@ -154,19 +155,19 @@ public class ItemEditor {
     // ---------------- Row 3: recipe ----------------
     inv.setItem(27, button("&6Recipe Type", Material.KNOWLEDGE_BOOK, "Shaped or shapeless crafting recipe.",
       p -> startInput(p, null,
-        "&7Enter &fshaped&7, &fshapeless &7or &fremove &7(disables the recipe).",
+        prompt("recipeType", "&7Enter &fshaped&7, &fshapeless &7or &fremove &7(disables the recipe)."),
         n -> current(n, "recipe.type"), ItemEditor::setRecipeType)));
 
     inv.setItem(28, button("&6Recipe Shape", Material.OAK_PLANKS, "Shape of a shaped recipe (max 3x3).",
       p -> startInput(p, null,
-        "&7Rows separated by &f| &7and &f_ &7for an empty slot. Example: &f__W|_W_|S__",
+        prompt("recipeShape", "&7Rows separated by &f| &7and &f_ &7for an empty slot. Example: &f__W|_W_|S__"),
         ItemEditor::shapeHint, ItemEditor::setRecipeShape)));
 
     inv.setItem(29, button("&6Recipe Ingredients", Material.IRON_INGOT, "Ingredients of the recipe.",
       p -> startInput(p, null,
-        "&7Shaped: &f#ADD W:OAK_PLANKS &7(letter:item)\n"
+        prompt("recipeIngredients", "&7Shaped: &f#ADD W:OAK_PLANKS &7(letter:item)\n"
           + "&7Shapeless: &f#ADD DIAMOND:5 &7(item:amount)\n"
-          + "&7Also: &f#SET <n> <entry>&7, &f#REMOVE <n>&7, &f#CLEAR",
+          + "&7Also: &f#SET <n> <entry>&7, &f#REMOVE <n>&7, &f#CLEAR"),
         n -> current(n, "recipe.ingredients"), ItemEditor::editIngredients)));
 
     inv.setItem(30, button("&aCrafting Permissions", Material.CRAFTING_TABLE, "Define who can craft this item.",
@@ -176,46 +177,46 @@ public class ItemEditor {
     // ---------------- Row 4: item-type specific ----------------
     inv.setItem(36, button("&dLeather Color", Material.LEATHER_CHESTPLATE, "Color of leather armor.",
       p -> startInput(p, null,
-        "&7Enter &fR,G,B &7(0-255) or a hex like &f#FF8800&7, or &fremove&7. Leather armor only.",
+        prompt("color", "&7Enter &fR,G,B &7(0-255) or a hex like &f#FF8800&7, or &fremove&7. Leather armor only."),
         n -> current(n, "color"), ItemEditor::setColor)));
 
     inv.setItem(37, button("&fBook Title", Material.WRITABLE_BOOK, "Title of a written book.",
       p -> startInput(p, null,
-        "&7Enter the title, or &fremove&7. Written books only.",
+        prompt("bookTitle", "&7Enter the title, or &fremove&7. Written books only."),
         n -> current(n, "title"),
         (pl, key, in) -> setText(pl, key, in, "title", "Title"))));
 
     inv.setItem(38, button("&fBook Author", Material.INK_SAC, "Author of a written book.",
       p -> startInput(p, null,
-        "&7Enter the author, or &fremove&7. Written books only.",
+        prompt("bookAuthor", "&7Enter the author, or &fremove&7. Written books only."),
         n -> current(n, "author"),
         (pl, key, in) -> setText(pl, key, in, "author", "Author"))));
 
     inv.setItem(39, button("&fBook Pages", Material.PAPER, "Pages of a written book.",
       p -> startInput(p, null,
-        "&7#ADD <text>&7, &f#SET <n> <text>&7, &f#REMOVE <n>&7, &f#CLEAR\n"
-          + "&7Write &f\\n &7for a new line inside a page. Written books only.",
+        prompt("bookPages", "&7#ADD <text>&7, &f#SET <n> <text>&7, &f#REMOVE <n>&7, &f#CLEAR\n"
+          + "&7Write &f\\n &7for a new line inside a page. Written books only."),
         n -> current(n, "pages"), ItemEditor::editPages)));
 
     inv.setItem(40, button("&6Nutrition", Material.BREAD, "Nutrition value of a food item.",
       p -> startInput(p, null,
-        "&7Enter a whole number, or &fremove&7.",
+        prompt("nutrition", "&7Enter a whole number, or &fremove&7."),
         n -> current(n, "nutrition"), ItemEditor::setNutrition)));
 
     // ---------------- Row 4: Paper 26.2 data components ----------------
     inv.setItem(41, button("&3Use Cooldown", Material.CLOCK, "Cooldown after using the item (in seconds).",
       p -> startInput(p, null,
-        "&7Enter cooldown in seconds (e.g. &f2.5&7), or &fremove&7.",
+        prompt("useCooldown", "&7Enter cooldown in seconds (e.g. &f2.5&7), or &fremove&7."),
         n -> current(n, "useCooldown"), ItemEditor::setUseCooldown)));
 
     inv.setItem(42, button("&bSwing Animation", Material.BOW, "Custom swing animation type.",
       p -> startInput(p, null,
-        "&7Enter type: &fDEFAULT&7, &fBOW&7, &fSPEAR&7, &fTOTEM&7, &fCROSSBOW&7, or &fremove&7.",
+        prompt("swingAnimation", "&7Enter type: &fDEFAULT&7, &fBOW&7, &fSPEAR&7, &fTOTEM&7, &fCROSSBOW&7, or &fremove&7."),
         n -> current(n, "swingAnimation"), ItemEditor::setSwingAnimation)));
 
     inv.setItem(43, button("&dPiercing Weapon", Material.TRIDENT, "Trident-like piercing behavior.",
       p -> startInput(p, null,
-        "&7Enter &ftrue &7or &ffalse&7, or &fremove&7.",
+        prompt("piercingWeapon", "&7Enter &ftrue &7or &ffalse&7, or &fremove&7."),
         n -> current(n, "piercingWeapon"), ItemEditor::setPiercingWeapon)));
 
     inv.setItem(44, GUIItem.IStoGUIItem(createButton("&cClose Menu", Material.BARRIER, "&cExit"))
@@ -304,7 +305,7 @@ public class ItemEditor {
     String key = values.isEmpty() ? null : values.getFirst().asString();
 
     if (key == null || key.isBlank() || key.equals("Not Found") || findItemFile(itemName(key)) == null) {
-      say(p, "&cError: No item selected (or it no longer exists)!");
+      sendMsg(p, "messages.itemeditor.noItemSelected", true);
       return;
     }
 
@@ -323,21 +324,22 @@ public class ItemEditor {
    * @param extra   extra hint lines (separated by \n), or null
    * @param hint    maps the item name to its current value, or null
    */
-  private static void startInput(Player p, String msgPath, String extra,
+  private static void startInput(Player p, String msgPath, PromptMessage extra,
                                  Function<String, String> hint, InputHandler handler) {
     withItemKey(p, key -> {
       p.closeInventory();
 
       if (msgPath != null) sendMsg(p, msgPath, false);
       if (extra != null) {
-        for (String line : extra.split("\n")) say(p, line);
+        String text = yamlGetter.formatMessage(extra.key(), p, true, extra.fallback(), extra.placeholders());
+        for (String line : text.split("\n")) p.sendMessage(MM(line));
       }
 
       String shown = hint == null ? null : hint.apply(itemName(key));
       if (shown != null) {
-        p.sendMessage(Component.text("Current: ", NamedTextColor.DARK_GRAY)
-          .append(Component.text(shown, NamedTextColor.WHITE))
-          .append(Component.text("   (type cancel to go back)", NamedTextColor.DARK_GRAY)));
+        yamlGetter.sendMessage(p, "messages.itemeditor.input.current",
+          "&7Current: &f%value%   (type cancel to go back)", Map.of("value", shown));
+        sendMsg(p, "messages.itemeditor.input.cancelHint", true);
       }
 
       ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
@@ -354,14 +356,26 @@ public class ItemEditor {
     p.sendMessage(yamlGetter.getMessage(path, p, prefix));
   }
 
-  private static void say(Player p, String text) {
-    p.sendMessage(MM(text));
+  private static PromptMessage prompt(String key, String fallback, Object... replacements) {
+    Map<String, Object> placeholders = new HashMap<>();
+    for (int i = 0; i + 1 < replacements.length; i += 2) {
+      placeholders.put(String.valueOf(replacements[i]), replacements[i + 1]);
+    }
+    return new PromptMessage("messages.itemeditor.input.extra." + key, fallback, placeholders);
+  }
+
+  private static void say(Player player, String key, String fallback, Object... replacements) {
+    Map<String, Object> placeholders = new HashMap<>();
+    for (int i = 0; i + 1 < replacements.length; i += 2) {
+      placeholders.put(String.valueOf(replacements[i]), replacements[i + 1]);
+    }
+    yamlGetter.sendMessage(player, "messages.itemeditor." + key, fallback, placeholders);
   }
 
   /** Saves a value (null removes the path), shows the success message and reopens the editor. */
   private static void commit(Player p, String key, String path, Object value, Runnable onSuccess) {
     if (!setItemOption(itemName(key), path, value)) {
-      say(p, "&cCouldn't find that item in the item database.");
+      sendMsg(p, "messages.itemeditor.itemNotFound", true);
       return;
     }
     onSuccess.run();
@@ -448,7 +462,7 @@ public class ItemEditor {
     String text = plaintext(input).trim();
 
     if (text.equalsIgnoreCase("remove")) {
-      commit(p, key, "rarity", null, () -> say(p, "&aRarity removed."));
+      commit(p, key, "rarity", null, () -> say(p, "rarity.removed", "&aRarity removed."));
       return;
     }
 
@@ -461,12 +475,12 @@ public class ItemEditor {
     }
 
     if (match == null) {
-      say(p, "&cUnknown rarity. Options: &f" + rarityNames());
+      say(p, "rarity.invalid", "&cUnknown rarity. Options: &f%options%", "options", rarityNames());
       return;
     }
 
     String chosen = match;
-    commit(p, key, "rarity", chosen, () -> say(p, "&aRarity set to &f" + chosen));
+    commit(p, key, "rarity", chosen, () -> say(p, "rarity.set", "&aRarity set to &f%value%", "value", chosen));
   }
 
   /** Generic single-line text option; "remove" clears it. */
@@ -480,14 +494,16 @@ public class ItemEditor {
 
     boolean remove = text.equalsIgnoreCase("remove");
     commit(p, key, path, remove ? null : text,
-      () -> say(p, remove ? "&a" + label + " removed." : "&a" + label + " set to &f" + text));
+      () -> say(p, remove ? "value.removed" : "value.set",
+        remove ? "&a%label% removed." : "&a%label% set to &f%value%",
+        "label", label, "value", text));
   }
 
   private static void setNutrition(Player p, String key, Component input) {
     String text = plaintext(input).trim();
 
     if (text.equalsIgnoreCase("remove")) {
-      commit(p, key, "nutrition", null, () -> say(p, "&aNutrition removed."));
+      commit(p, key, "nutrition", null, () -> say(p, "value.removed", "&a%label% removed.", "label", "Nutrition"));
       return;
     }
 
@@ -497,7 +513,8 @@ public class ItemEditor {
       return;
     }
 
-    commit(p, key, "nutrition", value, () -> say(p, "&aNutrition set to &f" + value));
+    commit(p, key, "nutrition", value,
+      () -> say(p, "value.set", "&a%label% set to &f%value%", "label", "Nutrition", "value", value));
   }
 
   // ------------------------------------------------------------------
@@ -508,7 +525,7 @@ public class ItemEditor {
     String text = plaintext(input).trim();
 
     if (text.equalsIgnoreCase("remove")) {
-      commit(p, key, "useCooldown", null, () -> say(p, "&aUse cooldown removed."));
+      commit(p, key, "useCooldown", null, () -> say(p, "value.removed", "&a%label% removed.", "label", "Use cooldown"));
       return;
     }
 
@@ -516,23 +533,24 @@ public class ItemEditor {
     try {
       value = Float.parseFloat(text);
     } catch (NumberFormatException e) {
-      say(p, "&cEnter a number (e.g. 2.5 for 2.5 seconds).");
+      say(p, "cooldown.invalidNumber", "&cEnter a number (e.g. 2.5 for 2.5 seconds).");
       return;
     }
 
     if (value < 0) {
-      say(p, "&cCooldown must be 0 or greater.");
+      say(p, "cooldown.negative", "&cCooldown must be 0 or greater.");
       return;
     }
 
-    commit(p, key, "useCooldown", value, () -> say(p, "&aUse cooldown set to &f" + value + "s"));
+    commit(p, key, "useCooldown", value,
+      () -> say(p, "cooldown.set", "&aUse cooldown set to &f%value%s", "value", value));
   }
 
   private static void setSwingAnimation(Player p, String key, Component input) {
     String text = plaintext(input).trim().toUpperCase();
 
     if (text.equalsIgnoreCase("remove")) {
-      commit(p, key, "swingAnimation", null, () -> say(p, "&aSwing animation removed."));
+      commit(p, key, "swingAnimation", null, () -> say(p, "value.removed", "&a%label% removed.", "label", "Swing animation"));
       return;
     }
 
@@ -540,46 +558,48 @@ public class ItemEditor {
     try {
       io.papermc.paper.datacomponent.item.SwingAnimation.Animation.valueOf(text);
     } catch (IllegalArgumentException e) {
-      say(p, "&cUnknown animation type. Options: &fDEFAULT, BOW, SPEAR, TOTEM, CROSSBOW");
+      say(p, "animation.invalid", "&cUnknown animation type. Options: &fDEFAULT, BOW, SPEAR, TOTEM, CROSSBOW");
       return;
     }
 
-    commit(p, key, "swingAnimation", text, () -> say(p, "&aSwing animation set to &f" + text));
+    commit(p, key, "swingAnimation", text,
+      () -> say(p, "value.set", "&a%label% set to &f%value%", "label", "Swing animation", "value", text));
   }
 
   private static void setPiercingWeapon(Player p, String key, Component input) {
     String text = plaintext(input).trim().toLowerCase();
 
     if (text.equalsIgnoreCase("remove")) {
-      commit(p, key, "piercingWeapon", null, () -> say(p, "&aPiercing weapon removed."));
+      commit(p, key, "piercingWeapon", null, () -> say(p, "value.removed", "&a%label% removed.", "label", "Piercing weapon"));
       return;
     }
 
     if (!text.equals("true") && !text.equals("false")) {
-      say(p, "&cEnter &ftrue &cor &ffalse&c.");
+      say(p, "piercing.invalid", "&cEnter &ftrue &cor &ffalse&c.");
       return;
     }
 
     commit(p, key, "piercingWeapon", Boolean.parseBoolean(text),
-      () -> say(p, "&aPiercing weapon set to &f" + text));
+      () -> say(p, "value.set", "&a%label% set to &f%value%", "label", "Piercing weapon", "value", text));
   }
 
   private static void setColor(Player p, String key, Component input) {
     String text = plaintext(input).trim();
 
     if (text.equalsIgnoreCase("remove")) {
-      commit(p, key, "color", null, () -> say(p, "&aColor removed."));
+      commit(p, key, "color", null, () -> say(p, "value.removed", "&a%label% removed.", "label", "Color"));
       return;
     }
 
     int[] rgb = parseColor(text);
     if (rgb == null) {
-      say(p, "&cInvalid color. Use &fR,G,B &c(0-255) or a hex like &f#FF8800&c.");
+      say(p, "color.invalid", "&cInvalid color. Use &fR,G,B &c(0-255) or a hex like &f#FF8800&c.");
       return;
     }
 
     String value = rgb[0] + "," + rgb[1] + "," + rgb[2];
-    commit(p, key, "color", value, () -> say(p, "&aColor set to &f" + value));
+    commit(p, key, "color", value,
+      () -> say(p, "value.set", "&a%label% set to &f%value%", "label", "Color", "value", value));
   }
 
   private static int[] parseColor(String text) {
@@ -612,7 +632,7 @@ public class ItemEditor {
     String label = formatStatName(stat);
 
     if (text.equalsIgnoreCase("remove")) {
-      commit(p, key, stat, null, () -> say(p, "&a" + label + " removed."));
+      commit(p, key, stat, null, () -> say(p, "value.removed", "&a%label% removed.", "label", label));
       return;
     }
 
@@ -635,7 +655,8 @@ public class ItemEditor {
       ? (Object) (int) value
       : (Object) value;
 
-    commit(p, key, stat, stored, () -> say(p, "&a" + label + " set to &f" + stored));
+    commit(p, key, stat, stored,
+      () -> say(p, "value.set", "&a%label% set to &f%value%", "label", label, "value", stored));
   }
 
   private static List<String> editableStats() {
@@ -661,7 +682,7 @@ public class ItemEditor {
     YamlConfiguration file = findItemFile(name);
 
     if (file == null) {
-      say(p, "&cCouldn't find that item in the item database.");
+      sendMsg(p, "messages.itemeditor.itemNotFound", true);
       return;
     }
 
@@ -717,7 +738,7 @@ public class ItemEditor {
     YamlConfiguration file = findItemFile(name);
 
     if (file == null) {
-      say(p, "&cCouldn't find that item in the item database.");
+      sendMsg(p, "messages.itemeditor.itemNotFound", true);
       return;
     }
 
@@ -727,7 +748,7 @@ public class ItemEditor {
     try {
       ItemFlag.valueOf("HIDE_" + flag);
     } catch (IllegalArgumentException e) {
-      say(p, "&cUnknown flag. Options: &f" + flagNames());
+      say(p, "hide.invalid", "&cUnknown flag. Options: &f%options%", "options", flagNames());
       return;
     }
 
@@ -740,7 +761,8 @@ public class ItemEditor {
     if (!removed) hide.add(chosen);
 
     commit(p, key, "hide", hide.isEmpty() ? null : hide,
-      () -> say(p, "&a" + chosen + (removed ? " is now &cvisible" : " is now &ahidden")));
+      () -> say(p, "hide.updated", "&a%flag% is now %state%", "flag", chosen,
+        "state", removed ? "&cvisible" : "&ahidden"));
   }
 
   private static String flagNames() {
@@ -760,7 +782,7 @@ public class ItemEditor {
 
   private static void editPages(Player p, String key, Component input) {
     editList(p, key, input, "pages", false, s -> s.replace("\\n", "\n"), null,
-      () -> say(p, "&aPages updated."));
+      () -> say(p, "pages.updated", "&aPages updated."));
   }
 
   private static void editIngredients(Player p, String key, Component input) {
@@ -771,7 +793,7 @@ public class ItemEditor {
 
     editList(p, key, input, "recipe.ingredients", false, s -> s,
       line -> validateIngredient(line, shaped),
-      () -> say(p, "&aIngredients updated. &7(Recipe changes apply after a restart/reload.)"));
+      () -> say(p, "ingredients.updated", "&aIngredients updated. &7(Recipe changes apply after a restart/reload.)"));
   }
 
   /** Returns an error message, or null when the entry is fine. */
@@ -817,7 +839,7 @@ public class ItemEditor {
     YamlConfiguration file = findItemFile(name);
 
     if (file == null) {
-      say(p, "&cCouldn't find that item in the item database.");
+      sendMsg(p, "messages.itemeditor.itemNotFound", true);
       return;
     }
 
@@ -857,7 +879,7 @@ public class ItemEditor {
       }
       case "#CLEAR" -> list.clear();
       default -> {
-        say(p, "&cUnknown command. Use &f#ADD&c, &f#SET&c, &f#REMOVE &cor &f#CLEAR&c.");
+        say(p, "lists.unknownCommand", "&cUnknown command. Use &f#ADD&c, &f#SET&c, &f#REMOVE &cor &f#CLEAR&c.");
         return;
       }
     }
@@ -868,13 +890,13 @@ public class ItemEditor {
 
   private static boolean acceptLine(Player p, String line, Function<String, String> validator) {
     if (line == null || line.isBlank()) {
-      say(p, "&cThat line is empty.");
+      say(p, "lists.emptyLine", "&cThat line is empty.");
       return false;
     }
 
     String error = validator == null ? null : validator.apply(line);
     if (error != null) {
-      say(p, error);
+      say(p, "lists.validation", "&c%error%", "error", error);
       return false;
     }
     return true;
@@ -889,10 +911,10 @@ public class ItemEditor {
 
     switch (text) {
       case "shaped", "shapeless" ->
-        commit(p, key, "recipe.type", text, () -> say(p, "&aRecipe type set to &f" + text
-          + "&a. &7(Recipe changes apply after a restart/reload.)"));
+        commit(p, key, "recipe.type", text, () -> say(p, "recipe.type.set",
+          "&aRecipe type set to &f%type%&a. &7(Recipe changes apply after a restart/reload.)", "type", text));
       case "remove" ->
-        commit(p, key, "recipe.type", null, () -> say(p, "&aRecipe disabled."));
+        commit(p, key, "recipe.type", null, () -> say(p, "recipe.disabled", "&aRecipe disabled."));
       default -> sendMsg(p, "messages.itemeditor.general.fail", true);
     }
   }
@@ -901,7 +923,7 @@ public class ItemEditor {
     String text = plaintext(input).trim();
 
     if (text.equalsIgnoreCase("remove")) {
-      commit(p, key, "recipe.shape", null, () -> say(p, "&aRecipe shape removed."));
+      commit(p, key, "recipe.shape", null, () -> say(p, "recipe.shape.removed", "&aRecipe shape removed."));
       return;
     }
 
@@ -919,12 +941,13 @@ public class ItemEditor {
     }
 
     if (!valid) {
-      say(p, "&cInvalid shape. Use 1-3 rows of 1-3 characters, all the same length. Example: &f__W|_W_|S__");
+      say(p, "recipe.shape.invalid",
+        "&cInvalid shape. Use 1-3 rows of 1-3 characters, all the same length. Example: &f__W|_W_|S__");
       return;
     }
 
-    commit(p, key, "recipe.shape", rows, () -> say(p, "&aRecipe shape set to &f" + text
-      + "&a. &7(Recipe changes apply after a restart/reload.)"));
+    commit(p, key, "recipe.shape", rows, () -> say(p, "recipe.shape.set",
+      "&aRecipe shape set to &f%shape%&a. &7(Recipe changes apply after a restart/reload.)", "shape", text));
   }
 
   // ------------------------------------------------------------------
@@ -954,12 +977,12 @@ public class ItemEditor {
 
     // The id is used as a YAML key, so no dots/spaces.
     if (!id.matches("[A-Za-z0-9_\\-]+")) {
-      say(p, "&cThe id can only contain letters, numbers, '_' and '-'.");
+      say(p, "create.invalidId", "&cThe id can only contain letters, numbers, '_' and '-'.");
       return;
     }
 
     if (findItemFile(id) != null) {
-      say(p, "&cAn item with that id already exists.");
+      say(p, "create.duplicate", "&cAn item with that id already exists.");
       return;
     }
 
@@ -969,7 +992,7 @@ public class ItemEditor {
     yamlManager.getInstance().setOption(id + ".ItemID", (Object) id, "itemDB");
     yamlManager.getInstance().setOption(id + ".itemType", (Object) type, "itemDB");
 
-    say(p, "&aItem created! (only the ID for now, edit it to be useful)");
+    say(p, "create.success", "&aItem created! (only the ID for now, edit it to be useful)");
     MainGUI.itemDBMenu(p).open(p);
   }
 
@@ -989,7 +1012,7 @@ public class ItemEditor {
         ItemStack stack = yamlManager.getItem(itemName(itemKey));
 
         if (stack == null) {
-          say(p, "&cCouldn't rebuild the item, check the console for details.");
+          say(p, "rebuild.failed", "&cCouldn't rebuild the item, check the console for details.");
           return;
         }
 

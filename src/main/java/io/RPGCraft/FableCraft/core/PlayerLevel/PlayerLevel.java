@@ -2,6 +2,7 @@ package io.RPGCraft.FableCraft.core.PlayerLevel;
 
 import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.Utils.skript.onPlayerLevelUp;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import net.kyori.adventure.bossbar.BossBar;
 import org.bukkit.Bukkit;
@@ -10,7 +11,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerExpChangeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
@@ -94,6 +97,9 @@ public final class PlayerLevel implements Listener {
    */
   public static double getRequiredXP(Player player) {
     int level = getLevel(player);
+    int maxLevel = Math.max(1, yamlManager.getInstance()
+      .getFileConfig("config").getInt("playerLevel.max-level", 100));
+    if (level >= maxLevel) return 0;
     return calculateRequiredXP(level);
   }
 
@@ -136,6 +142,7 @@ public final class PlayerLevel implements Listener {
     }
 
     setPlayerPDC(PDC_XP, player, String.valueOf(xp));
+    updateXPBar(player);
     showXPBar(player, level, xp, maxLevel);
   }
 
@@ -157,12 +164,27 @@ public final class PlayerLevel implements Listener {
   public void onVanillaXPGained(PlayerExpChangeEvent event) {
     Player player = event.getPlayer();
     int amount = event.getAmount();
+    YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
+    if (!config.getBoolean("playerLevel.enabled", true)) return;
 
     if (amount > 0) {
-      YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
       double mult = config.getDouble("playerLevel.vanilla-xp-multiplier", 1.0);
       addXP(player, amount * mult);
     }
+
+    event.setAmount(0);
+  }
+
+  @EventHandler
+  public void onJoin(PlayerJoinEvent event) {
+    Bukkit.getScheduler().runTask(RPGCraft.getPlugin(),
+      () -> updateXPBar(event.getPlayer()));
+  }
+
+  @EventHandler
+  public void onRespawn(PlayerRespawnEvent event) {
+    Bukkit.getScheduler().runTask(RPGCraft.getPlugin(),
+      () -> updateXPBar(event.getPlayer()));
   }
 
   // ------------------------------------------------------------------
@@ -199,6 +221,16 @@ public final class PlayerLevel implements Listener {
   // Display
   // ------------------------------------------------------------------
 
+  private static void updateXPBar(Player player) {
+    YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
+    if (!config.getBoolean("playerLevel.enabled", true)) return;
+
+    int maxLevel = Math.max(1, config.getInt("playerLevel.max-level", 100));
+    int level = getLevel(player);
+    player.setLevel(level);
+    player.setExp((float) (level >= maxLevel ? 1.0 : getProgress(player)));
+  }
+
   private static void showXPBar(Player player, int level, double xp, int maxLevel) {
     YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
 
@@ -214,17 +246,14 @@ public final class PlayerLevel implements Listener {
     double required = calculateRequiredXP(level);
     double progress = Math.max(0, Math.min(1, xp / required));
 
-    String title = config.getString(
+    String fallback = config.getString(
       "playerLevel.bossbar.title",
       "&6\u2605 &fPlayer Level %level% &8| &f%xp%/%required% XP"
     );
 
-    title = title
-      .replace("%level%", String.valueOf(level))
-      .replace("%xp%", format(xp))
-      .replace("%required%", format(required))
-      .replace("%max-level%", String.valueOf(maxLevel))
-      .replace("%progress%", String.valueOf((int) (progress * 100)));
+    String title = yamlGetter.formatMessage("messages.playerLevel.bossbar.title", player, true, fallback,
+      Map.of("level", level, "xp", format(xp), "required", format(required),
+        "max-level", maxLevel, "progress", (int) (progress * 100)));
 
     BossBar bar = BARS.get(uuid);
 
@@ -250,15 +279,8 @@ public final class PlayerLevel implements Listener {
   }
 
   private static void showLevelUp(Player player, int level) {
-    YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
-
-    String message = config.getString(
-      "playerLevel.levelup-message",
-      "&6\u2605 &fYou reached Player Level &a%level%&f!"
-    );
-
-    message = message.replace("%level%", String.valueOf(level));
-    player.sendMessage(MM(message));
+    yamlGetter.sendMessage(player, "messages.playerLevel.levelup",
+      "&6★ &fYou reached Player Level &a%level%&f!", Map.of("level", level), "levelUp");
   }
 
   private static void hideBar(Player player) {

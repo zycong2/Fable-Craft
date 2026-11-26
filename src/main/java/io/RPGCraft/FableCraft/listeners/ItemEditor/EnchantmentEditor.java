@@ -5,6 +5,7 @@ import io.RPGCraft.FableCraft.Utils.ChatInputManager;
 import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
 import io.RPGCraft.FableCraft.core.CustomEnchantments;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
@@ -13,7 +14,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import static io.RPGCraft.FableCraft.RPGCraft.*;
@@ -76,17 +79,17 @@ public class EnchantmentEditor {
       .lore("&7Click to create a new enchantment")
       .clickEvent(ce -> {
         ce.player().closeInventory();
-        ce.player().sendMessage(Colorize("&7Enter the ID for the new enchantment (letters, numbers, underscores only):"));
+        sendEditorMessage(ce.player(), "create.idPrompt", "&7Enter the ID for the new enchantment (letters, numbers, underscores only):");
         ChatInputManager.waitForNextMessage(ce.player(), (pl, msg) -> {
           String newId = plaintext(msg).trim();
           if (newId.isEmpty() || !newId.matches("[A-Za-z0-9_\\-]+")) {
-            pl.sendMessage(Colorize("&cInvalid ID. Use only letters, numbers, '_' and '-'."));
+            sendEditorMessage(pl, "create.invalidId", "&cInvalid ID. Use only letters, numbers, '_' and '-'.");
             return;
           }
           // Check for duplicates
           for (YamlConfiguration f : RPGCraft.DBFileConfiguration.get("enchantments")) {
             if (f != null && f.contains(newId + ".name")) {
-              pl.sendMessage(Colorize("&cAn enchantment with that ID already exists."));
+              sendEditorMessage(pl, "create.duplicate", "&cAn enchantment with that ID already exists.");
               return;
             }
           }
@@ -94,7 +97,7 @@ public class EnchantmentEditor {
           yamlManager.getInstance().getDefaultDB("enchantments").set(newId + ".name", "&f" + newId);
           yamlManager.getInstance().saveData();
           CustomEnchantments.loadEnchantments();
-          pl.sendMessage(Colorize("&aEnchantment created! Opening editor..."));
+          sendEditorMessage(pl, "create.success", "&aEnchantment created! Opening editor...");
           RPGCraft.wait(1, new BukkitRunnable() {
             @Override
             public void run() {
@@ -112,7 +115,7 @@ public class EnchantmentEditor {
         yamlManager.getInstance().setEditing(true);
         yamlManager.getInstance().loadData();
         CustomEnchantments.loadEnchantments();
-        ce.player().sendMessage(Colorize("&aEnchantments reloaded!"));
+        sendEditorMessage(ce.player(), "reload.success", "&aEnchantments reloaded!");
         ce.player().closeInventory();
         makeEnchantmentBrowser().open(ce.player());
       }));
@@ -132,7 +135,7 @@ public class EnchantmentEditor {
   public static void openEnchantmentEditor(Player p, String id) {
     YamlConfiguration file = findEnchantmentFile(id);
     if (file == null) {
-      p.sendMessage(Colorize("&cEnchantment not found!"));
+      sendEditorMessage(p, "notFound", "&cEnchantment not found!");
       return;
     }
 
@@ -150,43 +153,43 @@ public class EnchantmentEditor {
 
     // Row 1: Basic properties
     gui.setItem(9, button("&aDisplay Name", Material.NAME_TAG, "Rename the enchantment.",
-      player -> startInput(player, "Enter the display name (color codes allowed):", id, n -> "name",
+      player -> startInput(player, "input.namePrompt", "Enter the display name (color codes allowed):", id, n -> "name",
         (pl, key, in) -> setAndReopen(pl, key, "name", deMM(in), "Display name"))));
 
     gui.setItem(10, button("&dDescription", Material.BOOK, "Set the description.",
-      player -> startInput(player, "Enter the description (color codes allowed):", id, n -> "description",
+      player -> startInput(player, "input.descriptionPrompt", "Enter the description (color codes allowed):", id, n -> "description",
         (pl, key, in) -> setAndReopen(pl, key, "description", deMM(in), "Description"))));
 
     gui.setItem(11, button("&bMax Level", Material.EXPERIENCE_BOTTLE, "Set the maximum level.",
-      player -> startInput(player, "Enter the max level (1-10):", id, n -> "maxLevel",
+      player -> startInput(player, "input.maxLevelPrompt", "Enter the max level (1-10):", id, n -> "maxLevel",
         (pl, key, in) -> {
           try {
             int val = Integer.parseInt(plaintext(in).trim());
             val = Math.max(1, Math.min(10, val));
             setAndReopen(pl, key, "maxLevel", val, "Max level");
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid number!"));
+            sendEditorMessage(pl, "invalidNumber", "&cInvalid number!");
           }
         })));
 
     gui.setItem(12, button("&6Icon", Material.ENCHANTED_BOOK, "Set the icon material.",
-      player -> startInput(player, "Enter a material name (e.g. BLAZE_POWDER):", id, n -> "icon",
+      player -> startInput(player, "input.iconPrompt", "Enter a material name (e.g. BLAZE_POWDER):", id, n -> "icon",
         (pl, key, in) -> {
           String mat = plaintext(in).trim().toUpperCase();
           Material m = Material.matchMaterial(mat);
           if (m == null) {
-            pl.sendMessage(Colorize("&cUnknown material!"));
+            sendEditorMessage(pl, "unknownMaterial", "&cUnknown material!");
             return;
           }
           setAndReopen(pl, key, "icon", mat, "Icon");
         })));
 
     gui.setItem(13, button("&5Type", Material.NETHER_STAR, "Treasure or Normal.",
-      player -> startInput(player, "Enter 'treasure' or 'normal':", id, n -> "type",
+      player -> startInput(player, "input.typePrompt", "Enter 'treasure' or 'normal':", id, n -> "type",
         (pl, key, in) -> {
           String type = plaintext(in).trim().toLowerCase();
           if (!type.equals("treasure") && !type.equals("normal")) {
-            pl.sendMessage(Colorize("&cUse 'treasure' or 'normal'!"));
+            sendEditorMessage(pl, "invalidType", "&cUse 'treasure' or 'normal'!");
             return;
           }
           setAndReopen(pl, key, "type", type, "Type");
@@ -194,21 +197,21 @@ public class EnchantmentEditor {
 
     // Row 2: Lists
     gui.setItem(18, button("&3Compatible Items", Material.IRON_SWORD, "Items this enchant can apply to.",
-      player -> startListInput(player, id, "compatibleItems", "Compatible Items",
+      player -> startListInput(player, "input.compatiblePrompt", id, "compatibleItems", "Compatible Items",
         "Enter #ADD <material>, #REMOVE <n>, #SET <n> <material>, or #CLEAR")));
 
     gui.setItem(19, button("&cConflicts", Material.BARRIER, "Enchantments that conflict.",
-      player -> startListInput(player, id, "conflicts", "Conflicts",
+      player -> startListInput(player, "input.conflictsPrompt", id, "conflicts", "Conflicts",
         "Enter #ADD <enchant>, #REMOVE <n>, #SET <n> <enchant>, or #CLEAR")));
 
     // Row 3: Level properties
     gui.setItem(27, button("&eLevel Properties", Material.KNOWLEDGE_BOOK, "Edit per-level properties.",
-      player -> startInput(player, "Enter level number, then property name, then value.", id, n -> "levels",
+      player -> startInput(player, "input.levelPropertiesPrompt", "Enter level number, then property name, then value.", id, n -> "levels",
         (pl, key, in) -> {
           String[] parts = plaintext(in).trim().split("\\s+");
           if (parts.length < 3) {
-            pl.sendMessage(Colorize("&cFormat: <level> <property> <value>"));
-            pl.sendMessage(Colorize("&7Example: 1 damage 5"));
+            sendEditorMessage(pl, "level.format", "&cFormat: <level> <property> <value>");
+            sendEditorMessage(pl, "level.example", "&7Example: 1 damage 5");
             return;
           }
           try {
@@ -226,19 +229,20 @@ public class EnchantmentEditor {
             yamlManager.getInstance().setEditing(true);
             file.set(key + ".levels." + level + "." + prop, stored);
             yamlManager.getInstance().saveData();
-            pl.sendMessage(Colorize("&aLevel " + level + " property " + prop + " set to " + stored));
+            sendEditorMessage(pl, "level.updated", "&aLevel %level% property %property% set to %value%",
+              "level", level, "property", prop, "value", stored);
             reopenLater(pl, key);
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid level number!"));
+            sendEditorMessage(pl, "level.invalidNumber", "&cInvalid level number!");
           }
         })));
 
     gui.setItem(28, button("&cRemove Level Property", Material.ENDER_EYE, "Remove a per-level property.",
-      player -> startInput(player, "Enter level and property to remove.", id, n -> "levels",
+      player -> startInput(player, "input.removeLevelPropertyPrompt", "Enter level and property to remove.", id, n -> "levels",
         (pl, key, in) -> {
           String[] parts = plaintext(in).trim().split("\\s+");
           if (parts.length < 2) {
-            pl.sendMessage(Colorize("&cFormat: <level> <property>"));
+            sendEditorMessage(pl, "level.removeFormat", "&cFormat: <level> <property>");
             return;
           }
           try {
@@ -247,10 +251,11 @@ public class EnchantmentEditor {
             yamlManager.getInstance().setEditing(true);
             file.set(key + ".levels." + level + "." + prop, null);
             yamlManager.getInstance().saveData();
-            pl.sendMessage(Colorize("&aRemoved level " + level + " property " + prop));
+            sendEditorMessage(pl, "level.removed", "&aRemoved level %level% property %property%",
+              "level", level, "property", prop);
             reopenLater(pl, key);
           } catch (NumberFormatException e) {
-            pl.sendMessage(Colorize("&cInvalid level number!"));
+            sendEditorMessage(pl, "level.invalidNumber", "&cInvalid level number!");
           }
         })));
 
@@ -285,18 +290,18 @@ public class EnchantmentEditor {
   }
 
   private static void deleteEnchantment(Player p, String id, YamlConfiguration file) {
-    p.sendMessage(Colorize("&cAre you sure you want to delete enchantment '" + id + "'?"));
-    p.sendMessage(Colorize("&7Type &ayes &7to confirm."));
+    sendEditorMessage(p, "delete.confirm", "&cAre you sure you want to delete enchantment '%id%'?", "id", id);
+    sendEditorMessage(p, "delete.hint", "&7Type &ayes &7to confirm.");
     ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
       if (plaintext(msg).trim().equalsIgnoreCase("yes")) {
         yamlManager.getInstance().setEditing(true);
         file.set(id, null);
         yamlManager.getInstance().saveData();
         CustomEnchantments.loadEnchantments();
-        pl.sendMessage(Colorize("&aEnchantment '" + id + "' deleted!"));
+        sendEditorMessage(pl, "delete.success", "&aEnchantment '%id%' deleted!", "id", id);
         makeEnchantmentBrowser().open(pl);
       } else {
-        pl.sendMessage(Colorize("&7Deletion cancelled."));
+        sendEditorMessage(pl, "delete.cancelled", "&7Deletion cancelled.");
         makeEnchantmentBrowser().open(pl);
       }
     });
@@ -307,17 +312,17 @@ public class EnchantmentEditor {
     void handle(Player p, String key, Component input);
   }
 
-  private static void startInput(Player p, String prompt, String id,
+  private static void startInput(Player p, String promptKey, String prompt, String id,
                                   java.util.function.Function<String, String> current,
                                   InputHandler handler) {
     p.closeInventory();
-    p.sendMessage(Colorize(prompt));
+    sendEditorMessage(p, promptKey, "&7" + prompt);
 
     YamlConfiguration file = findEnchantmentFile(id);
     if (file != null) {
       Object val = file.get(id + "." + current.apply(id));
       if (val != null) {
-        p.sendMessage(Colorize("&7Current: &f" + val + "   (type cancel to go back)"));
+        sendEditorMessage(p, "input.current", "&7Current: &f%value%   (type cancel to go back)", "value", val);
       }
     }
 
@@ -334,34 +339,34 @@ public class EnchantmentEditor {
     yamlManager.getInstance().setEditing(true);
     YamlConfiguration file = findEnchantmentFile(key);
     if (file == null) {
-      p.sendMessage(Colorize("&cEnchantment not found!"));
+      sendEditorMessage(p, "notFound", "&cEnchantment not found!");
       return;
     }
     file.set(key + "." + path, value);
     yamlManager.getInstance().saveData();
     CustomEnchantments.loadEnchantments();
-    p.sendMessage(Colorize("&a" + label + " updated!"));
+    sendEditorMessage(p, "input.updated", "&a%label% updated!", "label", label);
     reopenLater(p, key);
   }
 
-  private static void startListInput(Player p, String id, String path, String label, String hint) {
+  private static void startListInput(Player p, String promptKey, String id, String path, String label, String hint) {
     p.closeInventory();
-    p.sendMessage(Colorize("&7Editing " + label + " for " + id + ":"));
-    p.sendMessage(Colorize("&7" + hint));
+    sendEditorMessage(p, "input.listPrompt", "&7Editing %label% for %id%:", "label", label, "id", id);
+    sendEditorMessage(p, promptKey, "&7" + hint);
 
     YamlConfiguration file = findEnchantmentFile(id);
     if (file == null) {
-      p.sendMessage(Colorize("&cEnchantment not found!"));
+      sendEditorMessage(p, "notFound", "&cEnchantment not found!");
       return;
     }
 
     List<String> currentList = file.getStringList(id + "." + path);
     if (!currentList.isEmpty()) {
-      p.sendMessage(Colorize("&7Current: &f" + String.join(", ", currentList)));
+      sendEditorMessage(p, "input.listCurrent", "&7Current: &f%value%", "value", String.join(", ", currentList));
     } else {
-      p.sendMessage(Colorize("&7Current: &7(not set)"));
+      sendEditorMessage(p, "input.listEmpty", "&7Current: &7(not set)");
     }
-    p.sendMessage(Colorize("&7Type &fcancel &7to go back."));
+    sendEditorMessage(p, "input.cancelHint", "&7Type &fcancel &7to go back.");
 
     final YamlConfiguration fFile = file;
     ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
@@ -378,38 +383,38 @@ public class EnchantmentEditor {
       switch (command) {
         case "#ADD" -> {
           if (parts.length < 2) {
-            pl.sendMessage(Colorize("&cUsage: #ADD <value>"));
+            sendEditorMessage(pl, "input.usageAdd", "&cUsage: #ADD <value>");
             return;
           }
           list.add(parts[1].trim());
         }
         case "#REMOVE" -> {
           if (parts.length < 2) {
-            pl.sendMessage(Colorize("&cUsage: #REMOVE <n>"));
+            sendEditorMessage(pl, "input.usageRemove", "&cUsage: #REMOVE <n>");
             return;
           }
           int idx = parseInt(parts[1], -1);
           if (idx < 1 || idx > list.size()) {
-            pl.sendMessage(Colorize("&cInvalid index!"));
+            sendEditorMessage(pl, "input.invalidIndex", "&cInvalid index!");
             return;
           }
           list.remove(idx - 1);
         }
         case "#SET" -> {
           if (parts.length < 3) {
-            pl.sendMessage(Colorize("&cUsage: #SET <n> <value>"));
+            sendEditorMessage(pl, "input.usageSet", "&cUsage: #SET <n> <value>");
             return;
           }
           int idx = parseInt(parts[1], -1);
           if (idx < 1 || idx > list.size()) {
-            pl.sendMessage(Colorize("&cInvalid index!"));
+            sendEditorMessage(pl, "input.invalidIndex", "&cInvalid index!");
             return;
           }
           list.set(idx - 1, parts[2].trim());
         }
         case "#CLEAR" -> list.clear();
         default -> {
-          pl.sendMessage(Colorize("&cUnknown command. Use #ADD, #REMOVE, #SET, or #CLEAR."));
+          sendEditorMessage(pl, "input.unknownCommand", "&cUnknown command. Use #ADD, #REMOVE, #SET, or #CLEAR.");
           return;
         }
       }
@@ -417,9 +422,17 @@ public class EnchantmentEditor {
       yamlManager.getInstance().setEditing(true);
       fFile.set(id + "." + path, list.isEmpty() ? null : list);
       yamlManager.getInstance().saveData();
-      pl.sendMessage(Colorize("&a" + label + " updated!"));
+      sendEditorMessage(pl, "input.updated", "&a%label% updated!", "label", label);
       reopenLater(pl, id);
     });
+  }
+
+  private static void sendEditorMessage(Player player, String key, String fallback, Object... replacements) {
+    Map<String, Object> placeholders = new HashMap<>();
+    for (int i = 0; i + 1 < replacements.length; i += 2) {
+      placeholders.put(String.valueOf(replacements[i]), replacements[i + 1]);
+    }
+    yamlGetter.sendMessage(player, "messages.enchantmentEditor." + key, fallback, placeholders);
   }
 
   private static GUIItem button(String name, Material mat, String description, Consumer<Player> onClick) {

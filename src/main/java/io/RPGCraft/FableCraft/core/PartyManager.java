@@ -6,6 +6,7 @@ import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
 import io.RPGCraft.FableCraft.Utils.skript.onPartyJoin;
 import io.RPGCraft.FableCraft.Utils.skript.onPartyLeave;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -18,7 +19,6 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.*;
 
-import static io.RPGCraft.FableCraft.RPGCraft.Colorize;
 import static io.RPGCraft.FableCraft.RPGCraft.plaintext;
 import static io.RPGCraft.FableCraft.Utils.money.moneyManager.addMoney;
 import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.getPlayerPDC;
@@ -95,7 +95,7 @@ public class PartyManager implements Listener {
 
   public Party createParty(Player leader, String name) {
     if (getParty(leader) != null) {
-      leader.sendMessage(Colorize("&cYou are already in a party!"));
+      yamlGetter.sendMessage(leader, "messages.party.system.alreadyInParty", "&cYou are already in a party!", Map.of(), "error");
       return null;
     }
 
@@ -107,9 +107,9 @@ public class PartyManager implements Listener {
     parties.put(leader.getUniqueId(), party);
     setPartyUUID(leader, leader.getUniqueId().toString());
 
-    leader.sendMessage(Colorize("&a&lParty Created!"));
-    leader.sendMessage(Colorize("&7Party: &e" + name));
-    leader.sendMessage(Colorize("&7Use /rpccraft party invite <player> to invite members."));
+    yamlGetter.sendMessage(leader, "messages.party.system.created", "&a&lParty Created!", Map.of(), "success");
+    yamlGetter.sendMessage(leader, "messages.party.system.name", "&7Party: &e%name%", Map.of("name", name));
+    yamlGetter.sendMessage(leader, "messages.party.system.createHint", "&7Use /rpgcraft party invite <player> to invite members.");
     return party;
   }
 
@@ -131,23 +131,24 @@ public class PartyManager implements Listener {
   public boolean invitePlayer(Player inviter, Player invitee) {
     Party party = getParty(inviter);
     if (party == null) {
-      inviter.sendMessage(Colorize("&cYou are not in a party!"));
+      yamlGetter.sendMessage(inviter, "messages.party.system.notInParty", "&cYou are not in a party!", Map.of(), "error");
       return false;
     }
 
     if (getParty(invitee) != null) {
-      inviter.sendMessage(Colorize("&c" + invitee.getName() + " is already in a party!"));
+      yamlGetter.sendMessage(inviter, "messages.party.system.targetAlreadyInParty", "&c%player% is already in a party!", Map.of("player", invitee.getName()), "error");
       return false;
     }
 
     if (party.size() >= 5) {
-      inviter.sendMessage(Colorize("&cParty is full (max 5)!"));
+      yamlGetter.sendMessage(inviter, "messages.party.system.full", "&cParty is full (max 5)!", Map.of(), "error");
       return false;
     }
 
     // Send invite request
-    invitee.sendMessage(Colorize("&e" + inviter.getName() + " &7invited you to their party!"));
-    invitee.sendMessage(Colorize("&7Type &e/party accept&7 to join."));
+    yamlGetter.sendMessage(invitee, "messages.party.system.inviteReceived", "&e%player% &7invited you to their party!",
+      Map.of("player", inviter.getName()), "notification");
+    yamlGetter.sendMessage(invitee, "messages.party.system.inviteAcceptHint", "&7Type &e/rpgcraft party accept&7 to join.");
 
     // Store pending invite
     setPlayerPDC("party_invite_from", invitee, inviter.getUniqueId().toString());
@@ -157,20 +158,20 @@ public class PartyManager implements Listener {
   public boolean acceptInvite(Player p) {
     String inviterStr = getPlayerPDC("party_invite_from", p);
     if (inviterStr == null || inviterStr.isEmpty()) {
-      p.sendMessage(Colorize("&cYou have no pending party invites!"));
+      yamlGetter.sendMessage(p, "messages.party.system.noPendingInvite", "&cYou have no pending party invites!", Map.of(), "error");
       return false;
     }
 
     Player inviter = Bukkit.getPlayer(UUID.fromString(inviterStr));
     if (inviter == null || !inviter.isOnline()) {
-      p.sendMessage(Colorize("&cThe inviter is no longer online!"));
+      yamlGetter.sendMessage(p, "messages.party.system.inviterOffline", "&cThe inviter is no longer online!", Map.of(), "error");
       setPlayerPDC("party_invite_from", p, "");
       return false;
     }
 
     Party party = getParty(inviter);
     if (party == null) {
-      p.sendMessage(Colorize("&cThe inviter is no longer in a party!"));
+      yamlGetter.sendMessage(p, "messages.party.system.inviterNotInParty", "&cThe inviter is no longer in a party!", Map.of(), "error");
       setPlayerPDC("party_invite_from", p, "");
       return false;
     }
@@ -184,14 +185,14 @@ public class PartyManager implements Listener {
     party.add(p.getUniqueId());
     setPartyUUID(p, party.leader.toString());
 
-    p.sendMessage(Colorize("&a&lJoined Party!"));
-    p.sendMessage(Colorize("&7Party: &e" + party.name));
+    yamlGetter.sendMessage(p, "messages.party.system.joined", "&a&lJoined Party!", Map.of(), "success");
+    yamlGetter.sendMessage(p, "messages.party.system.joinedName", "&7Party: &e%name%", Map.of("name", party.name));
 
     // Notify party members
     for (UUID member : party.getMembers()) {
       Player mp = Bukkit.getPlayer(member);
       if (mp != null && mp.isOnline()) {
-        mp.sendMessage(Colorize("&a" + p.getName() + " &7joined the party!"));
+        yamlGetter.sendMessage(mp, "messages.party.system.memberJoined", "&a%player% &7joined the party!", Map.of("player", p.getName()));
       }
     }
 
@@ -202,7 +203,7 @@ public class PartyManager implements Listener {
   public boolean leaveParty(Player p) {
     Party party = getParty(p);
     if (party == null) {
-      p.sendMessage(Colorize("&cYou are not in a party!"));
+      yamlGetter.sendMessage(p, "messages.party.system.notInParty", "&cYou are not in a party!", Map.of(), "error");
       return false;
     }
 
@@ -219,7 +220,8 @@ public class PartyManager implements Listener {
             Player mp = Bukkit.getPlayer(m);
             if (mp != null) setPartyUUID(mp, newLeader.toString());
           }
-          p.sendMessage(Colorize("&eParty leadership transferred to &6" + Bukkit.getPlayer(newLeader).getName()));
+          yamlGetter.sendMessage(p, "messages.party.system.leadershipTransferred", "&eParty leadership transferred to &6%player%",
+            Map.of("player", Bukkit.getPlayer(newLeader).getName()));
         }
       }
       parties.remove(party.leader);
@@ -230,7 +232,7 @@ public class PartyManager implements Listener {
       for (UUID member : party.getMembers()) {
         Player mp = Bukkit.getPlayer(member);
         if (mp != null) {
-          mp.sendMessage(Colorize("&c&lParty Disbanded!"));
+          yamlGetter.sendMessage(mp, "messages.party.system.disbanded", "&c&lParty Disbanded!");
           setPartyUUID(mp, "");
         }
       }
@@ -239,12 +241,12 @@ public class PartyManager implements Listener {
       String partyName = party.name;
       party.remove(p.getUniqueId());
       setPartyUUID(p, "");
-      p.sendMessage(Colorize("&cYou left the party."));
+      yamlGetter.sendMessage(p, "messages.party.system.left", "&cYou left the party.");
 
       for (UUID member : party.getMembers()) {
         Player mp = Bukkit.getPlayer(member);
         if (mp != null) {
-          mp.sendMessage(Colorize("&c" + p.getName() + " &7left the party."));
+          yamlGetter.sendMessage(mp, "messages.party.system.memberLeft", "&c%player% &7left the party.", Map.of("player", p.getName()));
         }
       }
 
@@ -257,19 +259,19 @@ public class PartyManager implements Listener {
   public boolean kickPlayer(Player kicker, Player kicked) {
     Party party = getParty(kicker);
     if (party == null || !party.leader.equals(kicker.getUniqueId())) {
-      kicker.sendMessage(Colorize("&cOnly the party leader can kick members!"));
+      yamlGetter.sendMessage(kicker, "messages.party.system.leaderOnly", "&cOnly the party leader can kick members!", Map.of(), "error");
       return false;
     }
 
     if (!party.contains(kicked.getUniqueId())) {
-      kicker.sendMessage(Colorize("&cThat player is not in your party!"));
+      yamlGetter.sendMessage(kicker, "messages.party.system.notMember", "&cThat player is not in your party!", Map.of(), "error");
       return false;
     }
 
     party.remove(kicked.getUniqueId());
     setPartyUUID(kicked, "");
-    kicked.sendMessage(Colorize("&cYou were kicked from the party by &c" + kicker.getName()));
-    kicker.sendMessage(Colorize("&c" + kicked.getName() + " &7was kicked from the party."));
+    yamlGetter.sendMessage(kicked, "messages.party.system.kicked", "&cYou were kicked from the party by &c%player%", Map.of("player", kicker.getName()));
+    yamlGetter.sendMessage(kicker, "messages.party.system.kickedMember", "&c%player% &7was kicked from the party.", Map.of("player", kicked.getName()));
     return true;
   }
 
@@ -293,7 +295,7 @@ public class PartyManager implements Listener {
       if (p != null && p.isOnline()) {
         addMoney(p, perPerson);
         if (!p.equals(earner)) {
-          p.sendMessage(Colorize("&7Party share: &6+" + perPerson + " coins"));
+          yamlGetter.sendMessage(p, "messages.party.system.coinShare", "&7Party share: &6+%amount% coins", Map.of("amount", perPerson));
         }
       }
     }
@@ -327,8 +329,8 @@ public class PartyManager implements Listener {
         .name("&7&lNo Party")
         .lore("&7You are not in a party.",
               "",
-              "&7Use &e/party create&7 to start one.",
-              "&7Or &e/party accept&7 to join."));
+              "&7Use &e/rpgcraft party create&7 to start one.",
+              "&7Or &e/rpgcraft party accept&7 to join."));
 
       gui.setItem(4, new GUIItem()
         .material(Material.LIME_DYE)
@@ -355,11 +357,12 @@ public class PartyManager implements Listener {
         .clickEvent(ctx -> {
           String inviteFrom = getPlayerPDC("party_invite_from", p);
           if (inviteFrom == null || inviteFrom.isEmpty()) {
-            p.sendMessage(Colorize("&cYou have no pending party invites!"));
+            yamlGetter.sendMessage(p, "messages.party.system.noPendingInvite", "&cYou have no pending party invites!", Map.of(), "error");
           } else {
             Player inviter = Bukkit.getPlayer(UUID.fromString(inviteFrom));
             String inviterName = inviter != null ? inviter.getName() : "unknown";
-            p.sendMessage(Colorize("&cYou declined the party invite from &e" + inviterName));
+            yamlGetter.sendMessage(p, "messages.party.system.inviteDeclined", "&cYou declined the party invite from &e%player%",
+              Map.of("player", inviterName));
             setPlayerPDC("party_invite_from", p, "");
           }
           openPartyGUI(p);
@@ -416,12 +419,13 @@ public class PartyManager implements Listener {
                 "&7You will be prompted for a name.")
           .clickEvent(ctx -> {
             p.closeInventory();
-            p.sendMessage(Colorize("&7Enter the name of the player to invite:"));
+            yamlGetter.sendMessage(p, "messages.party.system.invitePrompt", "&7Enter the name of the player to invite:");
             ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
               String playerName = plaintext(msg).trim();
               Player target = Bukkit.getPlayer(playerName);
               if (target == null || !target.isOnline()) {
-                pl.sendMessage(Colorize("&cPlayer not found or offline: " + playerName));
+                yamlGetter.sendMessage(pl, "messages.party.system.playerNotFound", "&cPlayer not found or offline: %player%",
+                  Map.of("player", playerName), "error");
                 return;
               }
               getInstance().invitePlayer(pl, target);

@@ -3,7 +3,6 @@ package io.RPGCraft.FableCraft.commands.quest;
 import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
 import io.RPGCraft.FableCraft.Utils.commandHelper.CommandInterface;
-import io.RPGCraft.FableCraft.core.Helpers.PDCHelper;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -16,9 +15,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static io.RPGCraft.FableCraft.RPGCraft.Colorize;
-import static io.RPGCraft.FableCraft.RPGCraft.MM;
 import static io.RPGCraft.FableCraft.commands.quest.questManager.*;
 import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.getPlayerPDC;
 import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.setPlayerPDC;
@@ -70,12 +69,9 @@ public class quests implements CommandInterface, Listener {
           p.sendMessage(yamlGetter.getMessage("messages.error.noValidArgument", null, true));
           return true;
         }
-        String activeQuests = getPlayerPDC("quests", p);
-        if (activeQuests != null && activeQuests.contains(args[1])) {
-          PDCHelper.setPlayerPDC("quests", p, activeQuests.replace(";" + args[1], ""));
-          PDCHelper.setPlayerPDC(args[1] + ".step", p, null);
-          PDCHelper.setPlayerPDC(args[1] + ".progress", p, null);
+        if (disbandQuest(p, args[1])) {
           p.sendMessage(yamlGetter.getMessage("messages.info.quests.disband", p, true));
+          refreshOpenQuestsGUI(p);
         } else {
           p.sendMessage(yamlGetter.getMessage("messages.error.questNotStarted", null, true));
         }
@@ -88,6 +84,7 @@ public class quests implements CommandInterface, Listener {
         for (Player pla : Bukkit.getOnlinePlayers()) {
           setPlayerPDC("quests", pla, "");
           setPlayerPDC("completed_quests", pla, "");
+          setPlayerPDC("selected_quest", pla, null);
         }
         p.sendMessage(yamlGetter.getMessage("messages.quests.resetAll", p, true));
       }
@@ -115,9 +112,7 @@ public class quests implements CommandInterface, Listener {
         }
         return arguments;
       } else if (args[0].equalsIgnoreCase("disband")) {
-        String activeQuests = getPlayerPDC("quests", p);
-        if (activeQuests == null) return List.of();
-        return List.of(activeQuests.split(";"));
+        return getActiveQuests(p);
       }
     }
     return List.of();
@@ -127,10 +122,19 @@ public class quests implements CommandInterface, Listener {
   // GUI — Quests browser
   // ------------------------------------------------------------------
 
+  /** Refreshes the active quest inventory when it is currently open. */
+  public static void refreshOpenQuestsGUI(Player p) {
+    if (p.getOpenInventory().getTopInventory().getHolder() instanceof GUI gui
+      && "&6&lActive Quests".equals(gui.getTitle())) {
+      openQuestsGUI(p);
+    }
+  }
+
   /** Opens a GUI showing only active quests with scalable size. */
   public static void openQuestsGUI(Player p) {
     List<String> active = getActiveQuests(p);
     List<String> completed = getCompletedQuests(p);
+    String selectedQuest = getSelectedQuest(p);
 
     // Calculate inventory size based on active quests
     // Minimum 2 rows: bottom row is always the button bar, quests go above
@@ -156,32 +160,44 @@ public class quests implements CommandInterface, Listener {
       int total = toInt(questOption(questId, "steps.amount"), 0);
       int progress = toInt(getPlayerPDC(questId + ".progress", p), 0);
       int required = toInt(stepOption(questId, step, "value"), 0);
+      boolean selected = questId.equals(selectedQuest);
 
       List<String> lore = new ArrayList<>();
       lore.add(Colorize(name));
       lore.add("");
       lore.add("&a&lACTIVE");
+      if (selected) lore.add("&e&lSELECTED FOR TRACKING");
       lore.add("&7Step: &f" + step + "/" + total);
       if (required > 0) {
         lore.add("&7Progress: &f" + progress + "/" + required);
       }
       lore.add("");
-      lore.add("&7Click to disband this quest");
+      lore.add("&7Left-click to track this quest");
+      lore.add("&7Right-click to disband this quest");
 
       final String fqId = questId;
+      final String questName = name;
       gui.setItem(slot, new GUIItem(Material.EMERALD)
         .name(lore.remove(0))
         .lore(lore)
         .clickEvent(ce -> {
-          // Disband the quest
-          String activeQuests = getPlayerPDC("quests", ce.player());
-          if (activeQuests != null) {
-            PDCHelper.setPlayerPDC("quests", ce.player(), activeQuests.replace(";" + fqId, ""));
+          boolean changed = false;
+          if (ce.isRightClick()) {
+            if (disbandQuest(ce.player(), fqId)) {
+              ce.player().sendMessage(yamlGetter.getMessage("messages.info.quests.disband", ce.player(), true));
+              changed = true;
+            }
+          } else if (ce.isLeftClick()) {
+            if (selectQuest(ce.player(), fqId)) {
+              yamlGetter.sendMessage(ce.player(), "messages.info.quests.track",
+                "&aTracking quest: &f%quest%", Map.of("quest", questName));
+              changed = true;
+            }
           }
-          PDCHelper.setPlayerPDC(fqId + ".step", ce.player(), null);
-          PDCHelper.setPlayerPDC(fqId + ".progress", ce.player(), null);
-          ce.player().closeInventory();
-          openQuestsGUI(ce.player());
+          if (changed) {
+            Bukkit.getScheduler().runTask(io.RPGCraft.FableCraft.RPGCraft.getPlugin(),
+              () -> refreshOpenQuestsGUI(ce.player()));
+          }
         }));
       slot++;
     }

@@ -1,6 +1,6 @@
 package io.RPGCraft.FableCraft.Utils.commandHelper;
 
-import io.RPGCraft.FableCraft.core.YAML.yamlManager;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -20,15 +20,15 @@ public class CommandManager implements CommandExecutor, TabCompleter {
   @Override
   public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
     if (!(sender instanceof Player p)) {
-      sender.sendMessage("This command can only be used by players.");
+      yamlGetter.sendMessage(sender, "messages.general.onlyPlayers", "&cThis command can only be used by players.");
       return true;
     }
     if (args.length == 0) {
-      p.sendMessage(yamlManager.getInstance().getOption("messages", "messages.error.noValidArgument").toString());
+      p.sendMessage(yamlGetter.getMessage("messages.error.noValidArgument", p, true));
       return true;
     }
     if (!p.hasPermission("rpgcraft.command")) {
-      p.sendMessage(yamlManager.getInstance().getOption("messages", "messages.error.noPermission").toString());
+      p.sendMessage(yamlGetter.getMessage("messages.error.noPermission", p, true));
       return true;
     }
 

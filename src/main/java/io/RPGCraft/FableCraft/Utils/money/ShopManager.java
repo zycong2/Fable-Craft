@@ -5,6 +5,7 @@ import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUI.Rows;
 import io.RPGCraft.FableCraft.Utils.money.moneyManager;
 import io.RPGCraft.FableCraft.core.Stats.Stats;
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 
 import org.bukkit.Bukkit;
@@ -62,7 +63,7 @@ public class ShopManager implements Listener {
       RPGCraft.DBFileConfiguration.get("shops");
 
     if (files == null) {
-      player.sendMessage("§cThe shops database is not loaded.");
+      yamlGetter.sendMessage(player, "messages.shop.databaseNotLoaded", "&cThe shops database is not loaded.", Map.of(), "error");
       return;
     }
 
@@ -85,9 +86,7 @@ public class ShopManager implements Listener {
       }
     }
 
-    player.sendMessage(
-      "§cNo shop is configured for NPC: " + npcName
-    );
+    yamlGetter.sendMessage(player, "messages.shop.notConfigured", "&cNo shop is configured for NPC: %npc%", Map.of("npc", npcName), "error");
   }
 
   private void buildAndOpen(
@@ -312,26 +311,26 @@ public class ShopManager implements Listener {
     ConfigurationSection section = entry.section;
 
     if (!section.getBoolean("buy-enabled", true)) {
-      player.sendMessage("§cYou cannot buy this item.");
+      yamlGetter.sendMessage(player, "messages.shop.buy.disabled", "&cYou cannot buy this item.", Map.of(), "error");
       return;
     }
 
     int price = section.getInt("buy-price", -1);
 
     if (price < 0) {
-      player.sendMessage("§cThis item is not for sale.");
+      yamlGetter.sendMessage(player, "messages.shop.buy.notForSale", "&cThis item is not for sale.", Map.of(), "error");
       return;
     }
 
     if (moneyManager.getMoney(player) < price) {
-      player.sendMessage("§cYou don't have enough money.");
+      yamlGetter.sendMessage(player, "messages.shop.buy.insufficientFunds", "&cYou don't have enough money.", Map.of(), "error");
       return;
     }
 
     ItemStack item = createItem(section);
 
     if (item == null) {
-      player.sendMessage("§cThis shop item could not be loaded.");
+      yamlGetter.sendMessage(player, "messages.shop.itemNotLoaded", "&cThis shop item could not be loaded.", Map.of(), "error");
       return;
     }
 
@@ -348,31 +347,29 @@ public class ShopManager implements Listener {
       );
     }
 
-    player.sendMessage(
-      "§aPurchased " + item.getAmount()
-        + " item(s) for " + price + " coins."
-    );
+    yamlGetter.sendMessage(player, "messages.shop.buy.success", "&aPurchased %amount% item(s) for %price% coins.",
+      Map.of("amount", item.getAmount(), "price", price), "success");
   }
 
   private void sell(Player player, ShopEntry entry) {
     ConfigurationSection section = entry.section;
 
     if (!section.getBoolean("sell-enabled", true)) {
-      player.sendMessage("§cYou cannot sell this item.");
+      yamlGetter.sendMessage(player, "messages.shop.sell.disabled", "&cYou cannot sell this item.", Map.of(), "error");
       return;
     }
 
     int price = section.getInt("sell-price", -1);
 
     if (price < 0) {
-      player.sendMessage("§cThis shop does not buy this item.");
+      yamlGetter.sendMessage(player, "messages.shop.sell.notBuying", "&cThis shop does not buy this item.", Map.of(), "error");
       return;
     }
 
     ItemStack target = createItem(section);
 
     if (target == null) {
-      player.sendMessage("§cThis shop item could not be loaded.");
+      yamlGetter.sendMessage(player, "messages.shop.itemNotLoaded", "&cThis shop item could not be loaded.", Map.of(), "error");
       return;
     }
 
@@ -389,7 +386,7 @@ public class ShopManager implements Listener {
     }
 
     if (available < amountToSell) {
-      player.sendMessage("§cYou don't have enough of this item.");
+      yamlGetter.sendMessage(player, "messages.shop.sell.insufficientItems", "&cYou don't have enough of this item.", Map.of(), "error");
       return;
     }
 
@@ -415,10 +412,8 @@ public class ShopManager implements Listener {
     player.getInventory().setStorageContents(contents);
     moneyManager.addMoney(player, price);
 
-    player.sendMessage(
-      "§aSold " + amountToSell
-        + " item(s) for " + price + " coins."
-    );
+    yamlGetter.sendMessage(player, "messages.shop.sell.success", "&aSold %amount% item(s) for %price% coins.",
+      Map.of("amount", amountToSell, "price", price), "success");
   }
 
   @EventHandler
