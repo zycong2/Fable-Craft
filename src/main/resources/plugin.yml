@@ -40,6 +40,8 @@ permissions:
       rpgcraft.questEdit: true
       rpgcraft.resetQuests: true
       rpgcraft.lootTable: true
+      rpgcraft.shopEdit: true
+      rpgcraft.spells: true
       rpgcraft.edit: true
       rpgcraft.party: true
       rpgcraft.givemenu: true
@@ -118,7 +120,15 @@ permissions:
     default: op
 
   rpgcraft.lootTable:
-    description: Allows use of /rpgcraft lootTable (add, remove, get loot tables on chests)
+    description: Allows editing loot tables and assigning, removing, or checking chest loot tables
+    default: op
+
+  rpgcraft.shopEdit:
+    description: Allows use of /rpgcraft editor shops (create, edit, and delete shops)
+    default: op
+
+  rpgcraft.spells:
+    description: Allows use of /rpgcraft editor spells (create and edit spells)
     default: op
 
   rpgcraft.edit:

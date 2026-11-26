@@ -17,7 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static io.RPGCraft.FableCraft.RPGCraft.Colorize;
+import static io.RPGCraft.FableCraft.RPGCraft.MM;
 import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.getPlayerPDC;
 import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.setPlayerPDC;
 import static io.RPGCraft.FableCraft.Utils.GUI.GUIItem.ItemStackToGUIItem;
@@ -440,14 +440,8 @@ public final class SkillMenu {
     ItemMeta meta = item.getItemMeta();
 
     if (meta != null) {
-      meta.setDisplayName(Colorize(name));
-
-      List<String> coloredLore = new ArrayList<>();
-      for (String line : lore) {
-        coloredLore.add(Colorize(line));
-      }
-
-      meta.setLore(coloredLore);
+      meta.displayName(MM(name));
+      meta.lore(MM(lore));
       item.setItemMeta(meta);
     }
 

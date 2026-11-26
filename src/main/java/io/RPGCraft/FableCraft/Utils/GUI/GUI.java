@@ -1,5 +1,6 @@
 package io.RPGCraft.FableCraft.Utils.GUI;
 
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -21,6 +22,7 @@ public class GUI implements InventoryHolder {
     private Rows Row;
     private Inventory inventory;
     private boolean canModified = false;
+    private String requiredPermission;
 
     private Map<Integer, GUIItem> itemMap = new HashMap<>();
 
@@ -55,12 +57,22 @@ public class GUI implements InventoryHolder {
       return canModified;
     }
 
+    public GUI requirePermission(String permission) {
+        this.requiredPermission = permission;
+        return this;
+    }
+
+    public String getRequiredPermission() {
+        return requiredPermission;
+    }
+
     public void setItem(int slot, ItemStack item) {
         inventory.setItem(slot, item);
         itemMap.put(slot, GUIItem.ItemStackToGUIItem(item));
     }
 
     public void open(Player player){
+        if (!hasPermission(player)) return;
         player.openInventory(inventory);
     }
 
@@ -72,9 +84,16 @@ public class GUI implements InventoryHolder {
         Bukkit.getScheduler().runTaskLater(getPlugin(), new BukkitRunnable() {
             @Override
             public void run() {
+                if (!hasPermission(player)) return;
                 player.openInventory(inventory);
             }
         }, delay);
+    }
+
+    private boolean hasPermission(Player player) {
+        if (requiredPermission == null || player.hasPermission(requiredPermission)) return true;
+        player.sendMessage(yamlGetter.getMessage("messages.error.noPermission", player, true));
+        return false;
     }
 
     private void buildInventory(String Title, Rows Rows){

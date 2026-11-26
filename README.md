@@ -97,8 +97,8 @@ Create fully customized items with a GUI editor or via YAML configuration.
 |--------|-------------|
 | `itemType` | Base material (defaults to `DIRT` for new items) |
 | `ItemID` | Internal identifier (recommended: match the item name) |
-| `name` | Display name (supports hex and `&` color codes) |
-| `lore` | Lore lines (supports hex and `&` color codes) |
+| `name` | Display name (supports MiniMessage, hex, and legacy `&` color codes) |
+| `lore` | Lore lines (supports MiniMessage, hex, and legacy `&` color codes) |
 | `CustomModelData` | Custom model data for resource packs |
 | `enchantments` | List of `[enchantment]:[level]` (e.g. `sharpness:5`) |
 | `AttackDamage` | Bonus attack damage |
@@ -114,6 +114,8 @@ Create fully customized items with a GUI editor or via YAML configuration.
 | `Color` | Leather armor color (leather armor only) |
 | `Tile` | Book title (books only) |
 | `Author` | Book author (books only) |
+
+MiniMessage formatting is supported anywhere item names, lore, book pages, GUI titles/items, or configured messages are displayed. For example, use `<gradient:#ff0000:#ffaa00>Legendary Blade</gradient>` in an item's `name` or a lore line; existing `&` color codes continue to work.
 
 **Recipes:**
 
@@ -516,6 +518,8 @@ weaponShop:
 ```
 
 **Usage:** Set an NPC's type to `shop` and match the NPC name in the config.
+
+Manage these definitions in-game with `/rpgcraft editor shops` (requires `rpgcraft.editor` and `rpgcraft.shopEdit`). The editor can create or delete shops, change their NPC name and title, and add, edit, or remove shop items. New items use `entryId:item:amount:buyPrice:sellPrice`, for example `diamond:material/DIAMOND:1:250:-1`; use `custom/itemId` for a custom item and `-1` to disable buying or selling.
 
 ---
 
@@ -1155,6 +1159,8 @@ The magic system lets you create configurable spells that can be cast from custo
 2. Assign a spell to a custom item in `itemDB/` via the `spell` key
 3. Right-click with the item to cast the spell (targets entities in your line of sight)
 
+Use `/rpgcraft editor spells` to create spells and edit their mana cost, cooldown, cast sound, effects, and effect properties. This editor requires both `rpgcraft.editor` and `rpgcraft.spells`.
+
 **Assigning a Spell to an Item:**
 
 In your `itemDB/` configuration, add a `spell` key to any custom item:
@@ -1392,6 +1398,9 @@ The `/rpgcraft editor` command provides access to all in-game editors through a 
 | `advancements` | View achievements | `rpgcraft.advancements` |
 | `mobs` | Browse and edit custom mobs | `rpgcraft.mobs` |
 | `quests` | View, create, edit, and delete quests | `rpgcraft.quests` (+ `rpgcraft.questEdit` for editing) |
+| `loottable` | Create and manage loot tables for chests | `rpgcraft.lootTable` |
+| `spells` | Create and edit spells, effects, and their properties | `rpgcraft.spells` |
+| `shops` | Create and manage shop definitions and items | `rpgcraft.shopEdit` |
 
 All editors require `rpgcraft.editor` plus the specific permission listed above. Run `/rpgcraft editor` without arguments to see the help list. Tab completion is supported for editor names.
 
@@ -1414,7 +1423,7 @@ All editors require `rpgcraft.editor` plus the specific permission listed above.
 | `/rpgcraft quests gui` | — | `rpgcraft.quests` | Open quests GUI |
 | `/rpgcraft quests startNew <id>` | — | `rpgcraft.quests` | Start a quest |
 | `/rpgcraft quests disband <id>` | — | `rpgcraft.quests` | Disband an active quest |
-| `/rpgcraft lootTable` | — | `rpgcraft.lootTable` | Manage chest loot tables |
+| `/rpgcraft editor loottable` | — | `rpgcraft.editor` + `rpgcraft.lootTable` | Create and manage chest loot tables |
 | `/rpgcraft party` | — | `rpgcraft.party` | Open the Party GUI |
 | `/rpgcraft party invite <player>` | — | `rpgcraft.party` | Invite a player to your party |
 | `/rpgcraft party accept` | — | `rpgcraft.party` | Accept a pending party invite |
@@ -1452,6 +1461,8 @@ All permissions use the `rpgcraft.*` namespace. Grant `rpgcraft.*` to give all p
 | `rpgcraft.questEdit` | op | Create, edit, and delete quests in the quest editor |
 | `rpgcraft.resetQuests` | op | Reset all players' quests |
 | `rpgcraft.lootTable` | op | Manage chest loot tables |
+| `rpgcraft.shopEdit` | op | Create, edit, and delete shops through `/rpgcraft editor shops` (also requires `rpgcraft.editor`) |
+| `rpgcraft.spells` | op | Create and edit spells through `/rpgcraft editor spells` (also requires `rpgcraft.editor`) |
 | `rpgcraft.edit` | op | Edit NPCs while sneaking |
 | `rpgcraft.party` | true | Use party commands (create, invite, accept, leave, kick, disband) |
 | `rpgcraft.givemenu` | op | Give the RPG Menu Nether Star item |

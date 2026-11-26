@@ -78,7 +78,7 @@ public class ItemEditor {
   // ------------------------------------------------------------------
 
   public static GUI makeItemEditor(GUIItem item) {
-    GUI inv = new GUI("&eItem Editor", GUI.Rows.FIVE);
+    GUI inv = new GUI("&eItem Editor", GUI.Rows.FIVE).requirePermission("rpgcraft.itemDB");
 
     // Slot 4: preview, click to receive a copy of the item.
     item = item.clickEvent(ce -> {
@@ -235,10 +235,8 @@ public class ItemEditor {
     ItemStack item = new ItemStack(mat);
     ItemMeta meta = item.getItemMeta();
 
-    meta.setDisplayName(Colorize(name));
-    meta.setLore(Arrays.stream(loreLines)
-      .map(RPGCraft::Colorize)
-      .toList());
+    meta.displayName(MM(name));
+    meta.lore(MM(Arrays.asList(loreLines)));
 
     item.setItemMeta(meta);
     return item;
@@ -342,7 +340,7 @@ public class ItemEditor {
         sendMsg(p, "messages.itemeditor.input.cancelHint", true);
       }
 
-      ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+      ChatInputManager.waitForNextMessage(p, "rpgcraft.itemDB", (pl, msg) -> {
         if (plaintext(msg).trim().equalsIgnoreCase("cancel")) {
           reopenEditorLater(p, key);
           return;
@@ -374,6 +372,10 @@ public class ItemEditor {
 
   /** Saves a value (null removes the path), shows the success message and reopens the editor. */
   private static void commit(Player p, String key, String path, Object value, Runnable onSuccess) {
+    if (!p.hasPermission("rpgcraft.itemDB")) {
+      sendMsg(p, "messages.error.noPermission", true);
+      return;
+    }
     if (!setItemOption(itemName(key), path, value)) {
       sendMsg(p, "messages.itemeditor.itemNotFound", true);
       return;
@@ -972,6 +974,10 @@ public class ItemEditor {
   // ------------------------------------------------------------------
 
   public static void createItem(Player p, String id, YamlConfiguration file) {
+    if (!p.hasPermission("rpgcraft.itemDB")) {
+      sendMsg(p, "messages.error.noPermission", true);
+      return;
+    }
     if (id == null || id.isBlank()) return;
     id = id.trim();
 

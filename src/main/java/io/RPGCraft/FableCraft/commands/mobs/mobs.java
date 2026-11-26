@@ -1,6 +1,7 @@
 package io.RPGCraft.FableCraft.commands.mobs;
 
 import io.RPGCraft.FableCraft.RPGCraft;
+import io.RPGCraft.FableCraft.Utils.ColorUtils;
 import io.RPGCraft.FableCraft.Utils.commandHelper.CommandInterface;
 import io.RPGCraft.FableCraft.core.Helpers.PDCHelper;
 import io.RPGCraft.FableCraft.core.Helpers.lootTableHelper;
@@ -8,8 +9,6 @@ import io.RPGCraft.FableCraft.core.MobSkillManager;
 import io.RPGCraft.FableCraft.core.YAML.Placeholder;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
-import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -241,7 +240,7 @@ public class mobs implements CommandInterface, Listener {
 
     String rawName = db.getString(base + "customName.name");
     if (rawName != null) {
-      le.customName(MiniMessage.miniMessage().deserialize(Placeholder.setPlaceholders(rawName, true, le)));
+      le.customName(MM(Placeholder.setPlaceholders(rawName, true, le)));
     }
     le.setCustomNameVisible(db.getBoolean(base + "customName.visible", false));
 
@@ -250,7 +249,7 @@ public class mobs implements CommandInterface, Listener {
         BarColor color = BarColor.valueOf(db.getString(base + "bossBar.color", "RED").toUpperCase(Locale.ROOT));
         BarStyle style = BarStyle.valueOf(db.getString(base + "bossBar.barStyle", "SOLID").toUpperCase(Locale.ROOT));
         String title = le.customName() != null
-          ? LegacyComponentSerializer.legacySection().serialize(le.customName())
+          ? ColorUtils.serializeLegacy(le.customName())
           : name;
         BossBar bar = Bukkit.createBossBar(title, color, style);
         Bukkit.getOnlinePlayers().forEach(bar::addPlayer);

@@ -32,7 +32,7 @@ public class EnchantmentEditor {
   // ------------------------------------------------------------------
 
   public static GUI makeEnchantmentBrowser() {
-    GUI gui = new GUI("&d&lEnchantment Editor", GUI.Rows.SIX);
+    GUI gui = new GUI("&d&lEnchantment Editor", GUI.Rows.SIX).requirePermission("rpgcraft.enchantEdit");
 
     List<YamlConfiguration> files = RPGCraft.DBFileConfiguration.get("enchantments");
     if (files == null) return gui;
@@ -80,7 +80,7 @@ public class EnchantmentEditor {
       .clickEvent(ce -> {
         ce.player().closeInventory();
         sendEditorMessage(ce.player(), "create.idPrompt", "&7Enter the ID for the new enchantment (letters, numbers, underscores only):");
-        ChatInputManager.waitForNextMessage(ce.player(), (pl, msg) -> {
+        ChatInputManager.waitForNextMessage(ce.player(), "rpgcraft.enchantEdit", (pl, msg) -> {
           String newId = plaintext(msg).trim();
           if (newId.isEmpty() || !newId.matches("[A-Za-z0-9_\\-]+")) {
             sendEditorMessage(pl, "create.invalidId", "&cInvalid ID. Use only letters, numbers, '_' and '-'.");
@@ -133,13 +133,18 @@ public class EnchantmentEditor {
   // ------------------------------------------------------------------
 
   public static void openEnchantmentEditor(Player p, String id) {
+    if (!p.hasPermission("rpgcraft.enchantEdit")) {
+      sendEditorMessage(p, "noPermission", "&cYou don't have permission to edit enchantments.");
+      return;
+    }
     YamlConfiguration file = findEnchantmentFile(id);
     if (file == null) {
       sendEditorMessage(p, "notFound", "&cEnchantment not found!");
       return;
     }
 
-    GUI gui = new GUI("&eEdit: " + file.getString(id + ".name", id), GUI.Rows.FIVE);
+    GUI gui = new GUI("&eEdit: " + file.getString(id + ".name", id), GUI.Rows.FIVE)
+      .requirePermission("rpgcraft.enchantEdit");
 
     // Preview
     Material icon = Material.matchMaterial(file.getString(id + ".icon", "ENCHANTED_BOOK"));
@@ -292,7 +297,7 @@ public class EnchantmentEditor {
   private static void deleteEnchantment(Player p, String id, YamlConfiguration file) {
     sendEditorMessage(p, "delete.confirm", "&cAre you sure you want to delete enchantment '%id%'?", "id", id);
     sendEditorMessage(p, "delete.hint", "&7Type &ayes &7to confirm.");
-    ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+    ChatInputManager.waitForNextMessage(p, "rpgcraft.enchantEdit", (pl, msg) -> {
       if (plaintext(msg).trim().equalsIgnoreCase("yes")) {
         yamlManager.getInstance().setEditing(true);
         file.set(id, null);
@@ -326,7 +331,7 @@ public class EnchantmentEditor {
       }
     }
 
-    ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+    ChatInputManager.waitForNextMessage(p, "rpgcraft.enchantEdit", (pl, msg) -> {
       if (plaintext(msg).trim().equalsIgnoreCase("cancel")) {
         reopenLater(pl, id);
         return;
@@ -336,6 +341,10 @@ public class EnchantmentEditor {
   }
 
   private static void setAndReopen(Player p, String key, String path, Object value, String label) {
+    if (!p.hasPermission("rpgcraft.enchantEdit")) {
+      sendEditorMessage(p, "noPermission", "&cYou don't have permission to edit enchantments.");
+      return;
+    }
     yamlManager.getInstance().setEditing(true);
     YamlConfiguration file = findEnchantmentFile(key);
     if (file == null) {
@@ -369,7 +378,7 @@ public class EnchantmentEditor {
     sendEditorMessage(p, "input.cancelHint", "&7Type &fcancel &7to go back.");
 
     final YamlConfiguration fFile = file;
-    ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+    ChatInputManager.waitForNextMessage(p, "rpgcraft.enchantEdit", (pl, msg) -> {
       if (plaintext(msg).trim().equalsIgnoreCase("cancel")) {
         reopenLater(pl, id);
         return;

@@ -46,7 +46,7 @@ public class QuestEditor {
   // ------------------------------------------------------------------
 
   public static GUI makeQuestBrowser() {
-    GUI gui = new GUI("&6&lQuest Editor", GUI.Rows.SIX);
+    GUI gui = new GUI("&6&lQuest Editor", GUI.Rows.SIX).requirePermission("rpgcraft.questEdit");
 
     YamlConfiguration questsFile = yamlManager.getInstance().getFileConfig("quests");
     if (questsFile == null) return gui;
@@ -143,6 +143,10 @@ public class QuestEditor {
   // ------------------------------------------------------------------
 
   public static void openQuestEditor(Player p, String npc, String qId) {
+    if (!p.hasPermission("rpgcraft.questEdit")) {
+      sendQuestEditorMessage(p, "noPermission", "&cYou don't have permission to edit quests.");
+      return;
+    }
     YamlConfiguration file = yamlManager.getInstance().getFileConfig("quests");
     if (file == null) {
       sendQuestEditorMessage(p, "fileNotFound", "&cQuests file not found!");
@@ -156,7 +160,7 @@ public class QuestEditor {
     }
 
     String name = file.getString(base + ".name", qId);
-    GUI gui = new GUI("&eEdit: " + name, GUI.Rows.SIX);
+    GUI gui = new GUI("&eEdit: " + name, GUI.Rows.SIX).requirePermission("rpgcraft.questEdit");
 
     // Preview
     int steps = file.getInt(base + ".steps.amount", 0);
@@ -259,6 +263,10 @@ public class QuestEditor {
   // ------------------------------------------------------------------
 
   public static void openStepEditor(Player p, String npc, String qId, int step) {
+    if (!p.hasPermission("rpgcraft.questEdit")) {
+      sendQuestEditorMessage(p, "noPermission", "&cYou don't have permission to edit quests.");
+      return;
+    }
     YamlConfiguration file = yamlManager.getInstance().getFileConfig("quests");
     if (file == null) return;
 
@@ -274,7 +282,8 @@ public class QuestEditor {
     String stepBase = base + ".steps." + step;
     String type = file.getString(stepBase + ".type", "none");
 
-    GUI gui = new GUI("&eStep " + step + " (" + type + ")", GUI.Rows.FIVE);
+    GUI gui = new GUI("&eStep " + step + " (" + type + ")", GUI.Rows.FIVE)
+      .requirePermission("rpgcraft.questEdit");
 
     // Preview
     List<String> previewLore = new ArrayList<>();
@@ -370,7 +379,7 @@ public class QuestEditor {
   private static void createNewQuest(Player p) {
     p.closeInventory();
     sendQuestEditorMessage(p, "create.npcPrompt", "&7Enter the NPC name that will offer this quest (no dots):");
-    ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+    ChatInputManager.waitForNextMessage(p, "rpgcraft.questEdit", (pl, msg) -> {
       String npc = plaintext(msg).trim();
       if (npc.isEmpty() || npc.contains(".")) {
         sendQuestEditorMessage(pl, "create.invalidNpc", "&cInvalid NPC name. Use only letters, numbers, '_' and '-'.");
@@ -387,7 +396,7 @@ public class QuestEditor {
       }
 
       sendQuestEditorMessage(pl, "create.idPrompt", "&7Enter the quest ID (letters, numbers, underscores, hyphens only):");
-      ChatInputManager.waitForNextMessage(pl, (player, qMsg) -> {
+      ChatInputManager.waitForNextMessage(pl, "rpgcraft.questEdit", (player, qMsg) -> {
         String qId = plaintext(qMsg).trim();
         if (qId.isEmpty() || !qId.matches("[A-Za-z0-9_\\-]+")) {
           sendQuestEditorMessage(player, "create.invalidId", "&cInvalid ID. Use only letters, numbers, '_' and '-'.");
@@ -429,7 +438,7 @@ public class QuestEditor {
     sendQuestEditorMessage(p, "delete.confirm", "&cAre you sure you want to delete quest '%quest%' under NPC '%npc%'?",
       "quest", qId, "npc", npc);
     sendQuestEditorMessage(p, "delete.hint", "&7Type &ayes &7to confirm.");
-    ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+    ChatInputManager.waitForNextMessage(p, "rpgcraft.questEdit", (pl, msg) -> {
       if (plaintext(msg).trim().equalsIgnoreCase("yes")) {
         yamlManager.getInstance().setEditing(true);
         YamlConfiguration file = yamlManager.getInstance().getFileConfig("quests");
@@ -553,7 +562,7 @@ public class QuestEditor {
 
     final String fNpc = npc;
     final String fQId = qId;
-    ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+    ChatInputManager.waitForNextMessage(p, "rpgcraft.questEdit", (pl, msg) -> {
       if (plaintext(msg).trim().equalsIgnoreCase("cancel")) {
         reopenLater(pl, fNpc, fQId);
         return;
@@ -601,7 +610,7 @@ public class QuestEditor {
     final String fNpc = npc;
     final String fQId = qId;
     final YamlConfiguration fFile = file;
-    ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+    ChatInputManager.waitForNextMessage(p, "rpgcraft.questEdit", (pl, msg) -> {
       if (plaintext(msg).trim().equalsIgnoreCase("cancel")) {
         reopenLater(pl, fNpc, fQId);
         return;

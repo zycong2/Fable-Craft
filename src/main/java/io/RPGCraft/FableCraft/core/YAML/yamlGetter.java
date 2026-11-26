@@ -158,7 +158,8 @@ public class yamlGetter {
     }
     List<Object> nodes = new ArrayList<>();
     for (YamlConfiguration yaml : DBFileConfiguration.get(DBFolder)) {
-      nodes.addAll(yaml.getConfigurationSection(path).getKeys(false));
+      var section = yaml.getConfigurationSection(path);
+      if (section != null) nodes.addAll(section.getKeys(false));
     }
     return nodes;
   }

@@ -1,7 +1,8 @@
 package io.RPGCraft.FableCraft.Utils;
 
-import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.md_5.bungee.api.ChatColor;
 
 import java.awt.*;
@@ -14,10 +15,12 @@ import java.util.regex.Pattern;
 
 public class ColorUtils {
   static final boolean hexSupport;
-  private static final Pattern gradient = Pattern.compile("<(#[A-Za-z0-9]{6})>(.*?)</(#[A-Za-z0-9]{6})>");
-  private static final Pattern legacyGradient = Pattern.compile("<(&[A-Za-z0-9])>(.*?)</(&[A-Za-z0-9])>");
-  private static final Pattern rgb = Pattern.compile("&\\{(#......)}");
-  private static final Pattern hex = Pattern.compile("&#([A-Fa-f0-9]{6})");
+  private static final LegacyComponentSerializer LEGACY_SERIALIZER = LegacyComponentSerializer.builder()
+    .character('§')
+    .hexColors()
+    .build();
+  private static final Pattern gradient = Pattern.compile("<(#[A-Fa-f0-9]{6})>(.*?)</(#[A-Fa-f0-9]{6})>");
+  private static final Pattern legacyGradient = Pattern.compile("<(&[0-9A-Fa-f])>(.*?)</(&[0-9A-Fa-f])>", Pattern.CASE_INSENSITIVE);
   static Method COLOR_FROM_CHAT_COLOR;
   static Method CHAT_COLOR_FROM_COLOR;
 
@@ -33,63 +36,11 @@ public class ColorUtils {
   }
 
   public static String colorize(String text, char colorSymbol) {
-    // 1. Gradient: <#start>text</#end>
-    Matcher g = gradient.matcher(text);
-    StringBuffer gradientBuffer = new StringBuffer();
-    while (g.find()) {
-      Color start = Color.decode(g.group(1));
-      String content = g.group(2);
-      Color end = Color.decode(g.group(3));
-      String replacement = hexSupport ? rgbGradient(content, start, end, colorSymbol) : content;
-      g.appendReplacement(gradientBuffer, Matcher.quoteReplacement(replacement));
-    }
-    g.appendTail(gradientBuffer);
-    text = gradientBuffer.toString();
+    return serializeLegacy(convertToComponent(text, colorSymbol));
+  }
 
-    // 2. Legacy Gradient: <&a>text</&b>
-    Matcher l = legacyGradient.matcher(text);
-    StringBuffer legacyBuffer = new StringBuffer();
-    while (l.find()) {
-      ChatColor first = ChatColor.getByChar(l.group(1).charAt(1));
-      ChatColor second = ChatColor.getByChar(l.group(3).charAt(1));
-      String content = l.group(2);
-
-      Color start = fromChatColor(first != null ? first : ChatColor.WHITE);
-      Color end = fromChatColor(second != null ? second : ChatColor.DARK_RED);
-      String replacement = hexSupport ? rgbGradient(content, start, end, colorSymbol) : content;
-      l.appendReplacement(legacyBuffer, Matcher.quoteReplacement(replacement));
-    }
-    l.appendTail(legacyBuffer);
-    text = legacyBuffer.toString();
-
-    // 3. RGB-style &{#FFFFFF}
-    Matcher r = rgb.matcher(text);
-    StringBuffer rgbBuffer = new StringBuffer();
-    while (r.find()) {
-      String hex = r.group(1);
-      ChatColor color = hexSupport ? fromColor(Color.decode(hex)) : ChatColor.RESET;
-      r.appendReplacement(rgbBuffer, Matcher.quoteReplacement(color.toString()));
-    }
-    r.appendTail(rgbBuffer);
-    text = rgbBuffer.toString();
-
-    // 4. Hex format: &#FFFFFF
-    Matcher h = hex.matcher(text);
-    StringBuffer hexBuffer = new StringBuffer();
-    while (h.find()) {
-      String hexCode = h.group(1);
-      final char c = ChatColor.COLOR_CHAR;
-      StringBuilder hexColor = new StringBuilder(c + "x");
-      for (char ch : hexCode.toCharArray()) {
-        hexColor.append(c).append(ch);
-      }
-      h.appendReplacement(hexBuffer, Matcher.quoteReplacement(hexColor.toString()));
-    }
-    h.appendTail(hexBuffer);
-    text = hexBuffer.toString();
-
-    // 5. Translate alternate color codes (&a, &l, etc.)
-    return ChatColor.translateAlternateColorCodes(colorSymbol, text);
+  public static String serializeLegacy(Component component) {
+    return LEGACY_SERIALIZER.serialize(component);
   }
 
 
@@ -180,15 +131,22 @@ public class ColorUtils {
     }
   }
 
-  public static TextComponent convertToComponent(String text) {
+  public static Component convertToComponent(String text) {
+    return convertToComponent(text, '&');
+  }
+
+  private static Component convertToComponent(String text, char colorSymbol) {
+    if (text == null) {
+      return Component.empty();
+    }
+
     // 1. Custom gradient format <#xxxxxx>text</#yyyyyy> -> MiniMessage gradient
-    Pattern gradientPattern = Pattern.compile("<#([A-Fa-f0-9]{6})>(.*?)</#([A-Fa-f0-9]{6})>");
-    Matcher g = gradientPattern.matcher(text);
+    Matcher g = gradient.matcher(text);
     StringBuffer gradientBuffer = new StringBuffer();
     while (g.find()) {
-      String start = g.group(1);
+      String start = g.group(1).substring(1);
       String content = g.group(2);
-      String end = g.group(3);
+      String end = g.group(3).substring(1);
       String replacement = "<gradient:#" + start + ":#" + end + ">" + content + "</gradient>";
       g.appendReplacement(gradientBuffer, Matcher.quoteReplacement(replacement));
     }
@@ -196,7 +154,6 @@ public class ColorUtils {
     text = gradientBuffer.toString();
 
     // 2. Legacy gradient format: <&a>text</&b> -> convert to hex-based gradient
-    Pattern legacyGradient = Pattern.compile("<(&[0-9a-fl-or])>(.*?)</(&[0-9a-fl-or])>", Pattern.CASE_INSENSITIVE);
     Matcher lg = legacyGradient.matcher(text);
     StringBuffer legacyBuffer = new StringBuffer();
     while (lg.find()) {
@@ -212,18 +169,39 @@ public class ColorUtils {
     text = legacyBuffer.toString();
 
     // 3. &{#XXXXXX} format → <color:#XXXXXX>
-    Pattern rgbFormat = Pattern.compile("&\\{(#?[A-Fa-f0-9]{6})}");
-    text = rgbFormat.matcher(text).replaceAll("<color:$1>");
+    String colorPrefix = Pattern.quote(String.valueOf(colorSymbol));
+    text = Pattern.compile(colorPrefix + "\\{#?([A-Fa-f0-9]{6})}")
+      .matcher(text)
+      .replaceAll("<color:#$1>");
 
     // 4. Legacy hex: &#XXXXXX → <color:#XXXXXX>
-    Pattern legacyHex = Pattern.compile("&#([A-Fa-f0-9]{6})");
-    text = legacyHex.matcher(text).replaceAll("<color:#$1>");
+    text = Pattern.compile(colorPrefix + "#([A-Fa-f0-9]{6})")
+      .matcher(text)
+      .replaceAll("<color:#$1>");
+
+    // Accept strings previously colorized into the section-sign format too.
+    Matcher sectionHex = Pattern.compile("(?i)§(?:#([0-9a-f]{6})|x((?:§[0-9a-f]){6}))").matcher(text);
+    StringBuffer sectionHexBuffer = new StringBuffer();
+    while (sectionHex.find()) {
+      String hex = sectionHex.group(1) != null ? sectionHex.group(1) : sectionHex.group(2).replace("§", "");
+      String replacement = "<color:#" + hex + ">";
+      sectionHex.appendReplacement(sectionHexBuffer, Matcher.quoteReplacement(replacement));
+    }
+    sectionHex.appendTail(sectionHexBuffer);
+    text = sectionHexBuffer.toString().replace('§', colorSymbol);
 
     // 5. Classic &a, &l, etc. → MiniMessage replacements
-    text = translateLegacyColorCodesToMiniMessage(text, '&');
+    Matcher legacyCodes = Pattern.compile(colorPrefix + "([0-9a-fk-or])", Pattern.CASE_INSENSITIVE).matcher(text);
+    StringBuffer legacyCodeBuffer = new StringBuffer();
+    while (legacyCodes.find()) {
+      String replacement = "<" + getMiniTagForCode(legacyCodes.group(1).charAt(0)) + ">";
+      legacyCodes.appendReplacement(legacyCodeBuffer, Matcher.quoteReplacement(replacement));
+    }
+    legacyCodes.appendTail(legacyCodeBuffer);
+    text = legacyCodeBuffer.toString();
 
     // Finally, deserialize with MiniMessage
-    return (TextComponent) MiniMessage.miniMessage().deserialize(text);
+    return MiniMessage.miniMessage().deserialize(text);
   }
 
   private static Color fromChatColorChar(char code) {
@@ -238,23 +216,6 @@ public class ColorUtils {
 
   private static String toHex(Color color) {
     return String.format("%02X%02X%02X", color.getRed(), color.getGreen(), color.getBlue());
-  }
-
-  // Optional helper for translating &-style codes
-  private static String translateLegacyColorCodesToMiniMessage(String input, char colorChar) {
-    StringBuilder output = new StringBuilder();
-    boolean isCode = false;
-    for (char c : input.toCharArray()) {
-      if (isCode) {
-        output.append("<").append(getMiniTagForCode(c)).append(">");
-        isCode = false;
-      } else if (c == colorChar) {
-        isCode = true;
-      } else {
-        output.append(c);
-      }
-    }
-    return output.toString();
   }
 
   private static String getMiniTagForCode(char c) {
@@ -291,6 +252,8 @@ public class ColorUtils {
         return "yellow";
       case 'f':
         return "white";
+      case 'k':
+        return "obfuscated";
       case 'l':
         return "bold";
       case 'm':

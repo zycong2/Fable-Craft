@@ -1,5 +1,6 @@
 package io.RPGCraft.FableCraft.commands;
 
+import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.Utils.commandHelper.CommandInterface;
 import io.RPGCraft.FableCraft.commands.NPC.NPChandler.setPDC;
 import io.RPGCraft.FableCraft.commands.mobs.mobs;
@@ -41,9 +42,20 @@ public class reload implements CommandInterface {
 
     // Reload all YAML files from disk.
     if (!manager.loadData()) {
-      sender.sendMessage(yamlGetter.getMessage("messages.reload.failed", sender instanceof Player p ? p : null, true));
+      sender.sendMessage(yamlGetter.getMessage(
+        "messages.reload.failed",
+        sender instanceof Player p ? p : null,
+        true,
+        "&cFailed to reload YAML files."
+      ));
+      String failedFile = manager.getLastLoadErrorFile();
+      if (failedFile != null) {
+        sender.sendMessage(RPGCraft.MM("&cCould not load YAML file: &f" + failedFile));
+      }
       Bukkit.getLogger().severe(
-        "FableCraft failed to reload YAML files."
+        failedFile == null
+          ? "FableCraft failed to reload YAML files."
+          : "FableCraft failed to load YAML file '" + failedFile + "'."
       );
       return true;
     }

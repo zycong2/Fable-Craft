@@ -1,5 +1,6 @@
 package io.RPGCraft.FableCraft.Utils;
 
+import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -21,6 +22,18 @@ public class ChatInputManager implements Listener {
 
   public static void waitForNextMessage(Player player, BiConsumer<Player, Component> callback) {
     awaitingInput.put(player.getUniqueId(), callback);
+  }
+
+  public static void waitForNextMessage(Player player, String requiredPermission,
+                                        BiConsumer<Player, Component> callback) {
+    waitForNextMessage(player, (inputPlayer, message) -> {
+      if (!inputPlayer.hasPermission(requiredPermission)) {
+        inputPlayer.closeInventory();
+        inputPlayer.sendMessage(yamlGetter.getMessage("messages.error.noPermission", inputPlayer, true));
+        return;
+      }
+      callback.accept(inputPlayer, message);
+    });
   }
 
 

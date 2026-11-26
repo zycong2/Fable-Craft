@@ -32,7 +32,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import static io.RPGCraft.FableCraft.RPGCraft.Colorize;
 import static io.RPGCraft.FableCraft.RPGCraft.MM;
 import static io.RPGCraft.FableCraft.listeners.ItemEditor.ItemEditor.createButton;
 
@@ -71,6 +70,15 @@ public class mobsEditor implements Listener {
 
   private static void set(String path, Object value) { mobs.setDb(path, value); }
 
+  private static boolean requirePermission(Player player) {
+    if (player.hasPermission("rpgcraft.mobs")) return true;
+    sessions.remove(player.getUniqueId());
+    pendingDelete.remove(player.getUniqueId());
+    player.closeInventory();
+    player.sendMessage(yamlGetter.getMessage("messages.editor.mobs.noPermission", player, true));
+    return false;
+  }
+
   private static Material eggFor(String type) {
     Material m = type == null ? null : Material.matchMaterial(type.toUpperCase(Locale.ROOT) + "_SPAWN_EGG");
     return m != null ? m : Material.NAME_TAG; // Wither, Ender Dragon etc. have no spawn egg
@@ -78,9 +86,13 @@ public class mobsEditor implements Listener {
 
   // ------------------------------------------------------------------ mobDB list menu
 
-  public static void openMobDB(Player p) { openMobDB(p, 0); }
+  public static void openMobDB(Player p) {
+    if (!requirePermission(p)) return;
+    openMobDB(p, 0);
+  }
 
   private static void openMobDB(Player p, int requestedPage) {
+    if (!requirePermission(p)) return;
     sessions.remove(p.getUniqueId());
     pendingDelete.remove(p.getUniqueId());
 
@@ -100,7 +112,7 @@ public class mobsEditor implements Listener {
 
       ItemStack item = new ItemStack(eggFor(db.getString(name + ".type")));
       ItemMeta meta = item.getItemMeta();
-      meta.setDisplayName(Colorize("&f" + name));
+      meta.displayName(MM("&f" + name));
       item.setItemMeta(meta);
 
       inv.setItem(i, item);
@@ -118,6 +130,7 @@ public class mobsEditor implements Listener {
   // ------------------------------------------------------------------ editor menu
 
   public static void openEditor(Player p, String key) {
+    if (!requirePermission(p)) return;
     FileConfiguration db = mobs.db();
     EditorHolder holder = new EditorHolder(key);
     Inventory inv = Bukkit.createInventory(holder, 36, Component.text("Mob Editor"));
@@ -127,15 +140,15 @@ public class mobsEditor implements Listener {
 
     ItemStack preview = new ItemStack(eggFor(db.getString(key + ".type")));
     ItemMeta meta = preview.getItemMeta();
-    meta.setDisplayName(Colorize("&f" + key));
-    meta.setLore(List.of(
-      Colorize("&fType: " + db.getString(key + ".type", "not set")),
-      Colorize("&fSpeed: " + db.getString(key + ".speed", "default")),
-      Colorize("&fDamage: " + db.getString(key + ".damage", "default")),
-      Colorize("&fHealth: " + db.getString(key + ".health", "default")),
-      Colorize("&fLoot Table: " + db.getString(key + ".lootTable", "none")),
-      Colorize("&fSpawn points: " + points),
-      Colorize("&7Click to spawn it at your location")
+    meta.displayName(MM("&f" + key));
+    meta.lore(List.of(
+      MM("&fType: " + db.getString(key + ".type", "not set")),
+      MM("&fSpeed: " + db.getString(key + ".speed", "default")),
+      MM("&fDamage: " + db.getString(key + ".damage", "default")),
+      MM("&fHealth: " + db.getString(key + ".health", "default")),
+      MM("&fLoot Table: " + db.getString(key + ".lootTable", "none")),
+      MM("&fSpawn points: " + points),
+      MM("&7Click to spawn it at your location")
     ));
     preview.setItemMeta(meta);
 
@@ -165,10 +178,12 @@ public class mobsEditor implements Listener {
 
     if (holder instanceof ListHolder list) {
       event.setCancelled(true);
+      if (!requirePermission(p)) return;
       if (event.getClickedInventory() != event.getView().getTopInventory()) return; // ignore the player's own inventory
       handleListClick(p, list, event.getRawSlot());
     } else if (holder instanceof EditorHolder editor) {
       event.setCancelled(true);
+      if (!requirePermission(p)) return;
       if (event.getClickedInventory() != event.getView().getTopInventory()) return;
       handleEditorClick(p, editor, event);
     }
@@ -292,6 +307,7 @@ public class mobsEditor implements Listener {
   private static void handleChatInput(Player p, String message) {
     Session s = sessions.get(p.getUniqueId());
     if (s == null || s.mode() == Mode.GUI || !p.isOnline()) return;
+    if (!requirePermission(p)) return;
     String key = s.key();
 
     if (message.equalsIgnoreCase("cancel")) {

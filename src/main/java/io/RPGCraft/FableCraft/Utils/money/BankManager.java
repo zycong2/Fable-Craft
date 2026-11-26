@@ -226,7 +226,7 @@ public class BankManager implements Listener {
         }
         moneyManager.setMoney(p, 0);
         addBankMoney(p, carried);
-        yamlGetter.sendMessage(p, "messages.bank.depositSuccess", "&aDeposited &6%amount% &acoins into the bank!", Map.of("amount", carried), "success");
+        yamlGetter.sendMessage(p, "messages.bank.depositSuccess", "&aDeposited &6%amount% &acoins into the bank!", Map.of("amount", carried), "bankDeposit");
         openBankGUI(p);
       }));
     occupied.add(25);
@@ -285,7 +285,7 @@ public class BankManager implements Listener {
         }
         setBankMoney(p, 0);
         moneyManager.addMoney(p, banked);
-        yamlGetter.sendMessage(p, "messages.bank.withdrawSuccess", "&aWithdrew &6%amount% &acoins from the bank!", Map.of("amount", banked), "success");
+        yamlGetter.sendMessage(p, "messages.bank.withdrawSuccess", "&aWithdrew &6%amount% &acoins from the bank!", Map.of("amount", banked), "bankWithdraw");
         openBankGUI(p);
       }));
     occupied.add(34);
@@ -318,7 +318,7 @@ public class BankManager implements Listener {
     int actual = Math.min(carried, amount);
     moneyManager.subtractMoney(p, actual);
     addBankMoney(p, actual);
-    yamlGetter.sendMessage(p, "messages.bank.depositSuccess", "&aDeposited &6%amount% &acoins into the bank!", Map.of("amount", actual), "success");
+    yamlGetter.sendMessage(p, "messages.bank.depositSuccess", "&aDeposited &6%amount% &acoins into the bank!", Map.of("amount", actual), "bankDeposit");
     openBankGUI(p);
   }
 
@@ -331,7 +331,7 @@ public class BankManager implements Listener {
     int actual = Math.min(banked, amount);
     subtractBankMoney(p, actual);
     moneyManager.addMoney(p, actual);
-    yamlGetter.sendMessage(p, "messages.bank.withdrawSuccess", "&aWithdrew &6%amount% &acoins from the bank!", Map.of("amount", actual), "success");
+    yamlGetter.sendMessage(p, "messages.bank.withdrawSuccess", "&aWithdrew &6%amount% &acoins from the bank!", Map.of("amount", actual), "bankWithdraw");
     openBankGUI(p);
   }
 }

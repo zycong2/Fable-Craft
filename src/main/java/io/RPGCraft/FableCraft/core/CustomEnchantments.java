@@ -4,6 +4,7 @@ import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -17,7 +18,6 @@ import org.bukkit.persistence.PersistentDataType;
 
 import java.util.*;
 
-import static io.RPGCraft.FableCraft.RPGCraft.Colorize;
 import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.getPlayerPDC;
 import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.setPlayerPDC;
 
@@ -197,7 +197,7 @@ public class CustomEnchantments implements Listener {
       int slot = 0;
       for (EnchantmentDef def : ENCHANTMENTS.values()) {
         List<String> lore = new ArrayList<>();
-        lore.add(Colorize(def.description));
+        lore.add(def.description);
         lore.add("");
         lore.add("&7Max Level: &e" + def.maxLevel);
         lore.add("&7Type: " + (def.isTreasure ? "&cTreasure" : "&aNormal"));
@@ -273,21 +273,21 @@ public class CustomEnchantments implements Listener {
     if (item == null || item.getItemMeta() == null) return;
 
     ItemMeta meta = item.getItemMeta();
-    List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+    List<Component> lore = meta.lore() != null ? new ArrayList<>(meta.lore()) : new ArrayList<>();
 
     // Remove old custom enchant lines
-    lore.removeIf(line -> line.contains("§8✦"));
+    lore.removeIf(line -> RPGCraft.plaintext(line).startsWith("✦ "));
 
     // Add custom enchant lines
     for (Map.Entry<String, Integer> entry : getAllCustomEnchants(item).entrySet()) {
       EnchantmentDef def = getEnchantment(entry.getKey());
       if (def != null) {
         String roman = toRoman(entry.getValue());
-        lore.add(Colorize("&8✦ " + def.name + " " + roman));
+        lore.add(RPGCraft.MM("&8✦ " + def.name + " " + roman));
       }
     }
 
-    meta.setLore(lore.isEmpty() ? null : lore);
+    meta.lore(lore.isEmpty() ? null : lore);
     item.setItemMeta(meta);
   }
 

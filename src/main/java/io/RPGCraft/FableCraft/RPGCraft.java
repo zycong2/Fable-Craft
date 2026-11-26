@@ -28,6 +28,9 @@ import io.RPGCraft.FableCraft.Utils.skript.onSkillXPGain;
 import io.RPGCraft.FableCraft.commands.NPC.NPChandler.TypeHandler;
 import io.RPGCraft.FableCraft.commands.NPC.NPChandler.setPDC;
 import io.RPGCraft.FableCraft.commands.buildHelper;
+import io.RPGCraft.FableCraft.commands.LootTableEditor;
+import io.RPGCraft.FableCraft.commands.ShopEditor;
+import io.RPGCraft.FableCraft.commands.SpellEditor;
 import io.RPGCraft.FableCraft.commands.mobs.mobs;
 import io.RPGCraft.FableCraft.commands.mobs.mobsEditor;
 import io.RPGCraft.FableCraft.commands.quest.questEvents;
@@ -49,7 +52,6 @@ import io.RPGCraft.FableCraft.listeners.*;
 import io.RPGCraft.FableCraft.listeners.Chat.Chat;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -134,6 +136,9 @@ public final class RPGCraft extends JavaPlugin {
       new ChatInputManager(),
       new GUIListener(),
       new mobsEditor(),
+      new LootTableEditor(),
+      new ShopEditor(),
+      new SpellEditor(),
       new buildingBreaking(),
       new abilities(),
       new MainGUI(),
@@ -379,8 +384,8 @@ public final class RPGCraft extends JavaPlugin {
   public static ItemStack createGuiItem(Material material, String name, String... lore) {
     ItemStack item = new ItemStack(material, 1);
     ItemMeta meta = item.getItemMeta();
-    meta.setDisplayName(name);
-    meta.setLore(Arrays.asList(lore));
+    meta.displayName(MM(name));
+    meta.lore(MM(Arrays.asList(lore)));
     item.setItemMeta(meta);
     return item;
   }
@@ -389,8 +394,8 @@ public final class RPGCraft extends JavaPlugin {
   public static ItemStack createGuiHead(Player p, String name, String... lore) {
     ItemStack item = new ItemStack(Material.PLAYER_HEAD, 1);
     SkullMeta skullMeta = (SkullMeta) item.getItemMeta();
-    skullMeta.setDisplayName(Colorize(name));
-    skullMeta.setLore(Arrays.asList(lore));
+    skullMeta.displayName(MM(name));
+    skullMeta.lore(MM(Arrays.asList(lore)));
     skullMeta.setOwningPlayer(p);
     item.setItemMeta(skullMeta);
     return item;
@@ -419,7 +424,7 @@ public final class RPGCraft extends JavaPlugin {
   }
 
   public static Component MM(String input){
-    return MiniMessage.miniMessage().deserialize(deMM(LegacyComponentSerializer.legacyAmpersand().deserialize(input)).replace("\\", "").replace("</white>", ""));
+    return ColorUtils.convertToComponent(input);
   }
   public static List<Component> MM(Collection<String> input) {
     return input.stream().map(RPGCraft::MM).toList();

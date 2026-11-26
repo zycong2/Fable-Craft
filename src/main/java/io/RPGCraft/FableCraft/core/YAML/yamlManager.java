@@ -6,6 +6,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
@@ -21,7 +22,9 @@ import org.yaml.snakeyaml.Yaml;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.logging.Logger;
 
@@ -35,6 +38,7 @@ public class yamlManager {
 
     private static yamlManager myInstance;
     private boolean isEditing = false;
+    private String lastLoadErrorFile;
 
     private yamlManager() {}
 
@@ -50,6 +54,10 @@ public class yamlManager {
     }
     public boolean getEditing(){
       return isEditing;
+    }
+
+    public String getLastLoadErrorFile() {
+      return lastLoadErrorFile;
     }
 
     public synchronized boolean saveData() {
@@ -111,6 +119,9 @@ public class yamlManager {
     public boolean loadData() {
         Bukkit.getLogger().info("");
         List<String> toReset = new ArrayList<>();
+        List<YamlConfiguration> previousConfigurations = new ArrayList<>(RPGCraft.fileConfigurationList);
+        Map<String, List<YamlConfiguration>> previousDBConfigurations = new HashMap<>(RPGCraft.DBFileConfiguration);
+        lastLoadErrorFile = null;
 
         // Clear old data before reloading to prevent stale entries on reload.
         RPGCraft.fileConfigurationList.clear();
@@ -125,7 +136,11 @@ public class yamlManager {
                     if (Objects.equals(s, config)) { break; }
                     index++;
                 }
-                YamlConfiguration loaded = YamlConfiguration.loadConfiguration(cfile);
+                YamlConfiguration loaded = loadYamlConfiguration(cfile);
+                if (loaded == null) {
+                  restoreConfigurations(previousConfigurations, previousDBConfigurations);
+                  return false;
+                }
                 RPGCraft.fileConfigurationList.set(index, loaded);
                 // If the file exists but is completely empty, fill it with defaults
                 if (loaded.getKeys(true).isEmpty()) {
@@ -171,6 +186,10 @@ public class yamlManager {
           }
           else {
             list = getAllFilesConfig(folder);
+            if (lastLoadErrorFile != null) {
+              restoreConfigurations(previousConfigurations, previousDBConfigurations);
+              return false;
+            }
             // If Default.yml exists but is completely empty, fill it with defaults
             if (!list.isEmpty() && list.get(0).getKeys(true).isEmpty()) {
               toReset.add(s);
@@ -355,6 +374,9 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.editor.advancements.noPermission", "&cYou don't have permission to view advancements!");
               getFileConfig("messages").addDefault("messages.editor.mobs.noPermission", "&cYou don't have permission to access the mobs editor!");
               getFileConfig("messages").addDefault("messages.editor.quests.noPermission", "&cYou don't have permission to access the quests editor!");
+              getFileConfig("messages").addDefault("messages.editor.lootTables.noPermission", "&cYou don't have permission to access the loot table editor!");
+              getFileConfig("messages").addDefault("messages.editor.shops.noPermission", "&cYou don't have permission to access the shop editor!");
+              getFileConfig("messages").addDefault("messages.editor.spells.noPermission", "&cYou don't have permission to access the spell editor!");
               getFileConfig("messages").addDefault("messages.editor.unknown", "&cUnknown editor: %name%");
               getFileConfig("messages").addDefault("messages.editor.unknown.help", "&7Type &6/rpgcraft editor&7 for a list of available editors.");
               getFileConfig("messages").addDefault("messages.editor.help.title", "&6&l=== RPGCraft Editors ===");
@@ -367,6 +389,9 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.editor.help.advancements", "  &fadvancements &8- &7Create, edit, and delete achievements");
               getFileConfig("messages").addDefault("messages.editor.help.mobs", "  &fmobs &8- &7Browse and edit custom mobs");
               getFileConfig("messages").addDefault("messages.editor.help.quests", "  &fquests &8- &7View, create, edit, and delete quests");
+              getFileConfig("messages").addDefault("messages.editor.help.lootTables", "  &flootTable &8- &7Create and edit loot tables");
+              getFileConfig("messages").addDefault("messages.editor.help.shops", "  &fshops &8- &7Create and edit shops");
+              getFileConfig("messages").addDefault("messages.editor.help.spells", "  &fspells &8- &7Create and edit spells and effects");
 
               // ======================================================================
               // NPC COMMANDS
@@ -549,6 +574,22 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.sounds.achievement.type", "ENTITY_PLAYER_LEVELUP");
               getFileConfig("messages").addDefault("messages.sounds.achievement.volume", 1.0);
               getFileConfig("messages").addDefault("messages.sounds.achievement.pitch", 1.5);
+              getFileConfig("messages").addDefault("messages.sounds.bankDeposit.enabled", true);
+              getFileConfig("messages").addDefault("messages.sounds.bankDeposit.type", "BLOCK_NOTE_BLOCK_CHIME");
+              getFileConfig("messages").addDefault("messages.sounds.bankDeposit.volume", 0.8);
+              getFileConfig("messages").addDefault("messages.sounds.bankDeposit.pitch", 1.3);
+              getFileConfig("messages").addDefault("messages.sounds.bankWithdraw.enabled", true);
+              getFileConfig("messages").addDefault("messages.sounds.bankWithdraw.type", "BLOCK_NOTE_BLOCK_CHIME");
+              getFileConfig("messages").addDefault("messages.sounds.bankWithdraw.volume", 0.8);
+              getFileConfig("messages").addDefault("messages.sounds.bankWithdraw.pitch", 0.9);
+              getFileConfig("messages").addDefault("messages.sounds.shopPurchase.enabled", true);
+              getFileConfig("messages").addDefault("messages.sounds.shopPurchase.type", "ENTITY_ITEM_PICKUP");
+              getFileConfig("messages").addDefault("messages.sounds.shopPurchase.volume", 0.7);
+              getFileConfig("messages").addDefault("messages.sounds.shopPurchase.pitch", 1.1);
+              getFileConfig("messages").addDefault("messages.sounds.shopSale.enabled", true);
+              getFileConfig("messages").addDefault("messages.sounds.shopSale.type", "ENTITY_EXPERIENCE_ORB_PICKUP");
+              getFileConfig("messages").addDefault("messages.sounds.shopSale.volume", 0.7);
+              getFileConfig("messages").addDefault("messages.sounds.shopSale.pitch", 1.0);
               getFileConfig("messages").addDefault("messages.skill.levelup", "&a%skill% reached level %level%!");
               getFileConfig("messages").addDefault("messages.skill.bossbar.title", "&a%skill% &7Lv. %level% &8| &f%xp%/%required% XP");
               getFileConfig("messages").addDefault("messages.skill.levelup.title", "&6LEVEL UP!");
@@ -2099,16 +2140,43 @@ public class yamlManager {
     }
 
     for (File file : files) {
+      if (lastLoadErrorFile != null) return configs;
       if (file.isDirectory()) {
         configs.addAll(getAllFilesConfig(file));
+        if (lastLoadErrorFile != null) return configs;
       } else if (file.isFile()
         && file.getName().toLowerCase(java.util.Locale.ROOT)
         .endsWith(".yml")) {
-        configs.add(YamlConfiguration.loadConfiguration(file));
+        YamlConfiguration configuration = loadYamlConfiguration(file);
+        if (configuration == null) return configs;
+        configs.add(configuration);
       }
     }
 
     return configs;
+  }
+
+  private YamlConfiguration loadYamlConfiguration(File file) {
+    YamlConfiguration configuration = new YamlConfiguration();
+    try {
+      configuration.load(file);
+      return configuration;
+    } catch (IOException | InvalidConfigurationException e) {
+      lastLoadErrorFile = RPGCraft.getPlugin().getDataFolder().toPath()
+        .relativize(file.toPath()).toString().replace(File.separatorChar, '/');
+      Bukkit.getLogger().severe("Failed to load YAML file '" + lastLoadErrorFile + "': " + e.getMessage());
+      return null;
+    }
+  }
+
+  private void restoreConfigurations(
+    List<YamlConfiguration> previousConfigurations,
+    Map<String, List<YamlConfiguration>> previousDBConfigurations
+  ) {
+    RPGCraft.fileConfigurationList.clear();
+    RPGCraft.fileConfigurationList.addAll(previousConfigurations);
+    RPGCraft.DBFileConfiguration.clear();
+    RPGCraft.DBFileConfiguration.putAll(previousDBConfigurations);
   }
 
   public List<File> getAllFiles(File directory) {
@@ -2291,7 +2359,7 @@ public class yamlManager {
     applyRarity(name, itemFile, lore);
     applySpecialMeta(name, itemFile, item, meta);
 
-    meta.setLore(lore.isEmpty() ? null : lore);
+    meta.lore(lore.isEmpty() ? null : MM(lore));
     item.setItemMeta(meta);
 
     String permission = itemFile.getString(
@@ -2387,9 +2455,7 @@ public class yamlManager {
         ? ""
         : String.valueOf(rawSymbol);
 
-      lore.add(Colorize(
-        "&8" + formatStatName(stat) + ": &f+" + value + symbol
-      ));
+      lore.add("&8" + formatStatName(stat) + ": &f+" + value + symbol);
 
       pdc.add(stat + ";" + value);
       count++;
@@ -2406,7 +2472,7 @@ public class yamlManager {
     String displayName = file.getString(name + ".name");
 
     if (displayName != null) {
-      meta.setItemName(Colorize(displayName));
+      meta.itemName(MM(displayName));
     }
 
     if (file.contains(name + ".customModelData")) {
@@ -2503,19 +2569,15 @@ public class yamlManager {
     }
 
     if (isConfigSet("items.lore.prefix")) {
-      lore.add(Colorize(String.valueOf(
-        yamlGetter.getConfig("items.lore.prefix", null, true)
-      )));
+      lore.add(String.valueOf(yamlGetter.getConfig("items.lore.prefix", null, true)));
     }
 
     for (String line : file.getStringList(name + ".lore")) {
-      lore.add(Colorize(line));
+      lore.add(line);
     }
 
     if (isConfigSet("items.lore.suffix")) {
-      lore.add(Colorize(String.valueOf(
-        yamlGetter.getConfig("items.lore.suffix", null, true)
-      )));
+      lore.add(String.valueOf(yamlGetter.getConfig("items.lore.suffix", null, true)));
     }
   }
 
@@ -2536,7 +2598,7 @@ public class yamlManager {
 
     if (rarityText != null) {
       lore.add("");
-      lore.add(Colorize(rarityText));
+      lore.add(rarityText);
       lore.add("");
     }
   }
@@ -2581,7 +2643,7 @@ public class yamlManager {
       }
 
       if (file.contains(name + ".pages")) {
-        bookMeta.setPages(file.getStringList(name + ".pages"));
+        bookMeta.pages(MM(file.getStringList(name + ".pages")));
       }
     }
   }

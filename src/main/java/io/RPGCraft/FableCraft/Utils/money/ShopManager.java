@@ -7,6 +7,7 @@ import io.RPGCraft.FableCraft.Utils.money.moneyManager;
 import io.RPGCraft.FableCraft.core.Stats.Stats;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
+import net.kyori.adventure.text.Component;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -196,15 +197,11 @@ public class ShopManager implements Listener {
     ItemMeta meta = item.getItemMeta();
 
     if (meta != null) {
-      meta.setDisplayName(color(name));
+      meta.displayName(RPGCraft.MM(name));
       item.setItemMeta(meta);
     }
 
     return item;
-  }
-
-  private String color(String text) {
-    return text.replace('&', '§');
   }
 
   /**
@@ -244,8 +241,8 @@ public class ShopManager implements Listener {
     ItemMeta meta = item.getItemMeta();
     if (meta == null) return;
 
-    List<String> lore = meta.hasLore()
-      ? new ArrayList<>(meta.getLore())
+    List<Component> lore = meta.lore() != null
+      ? new ArrayList<>(meta.lore())
       : new ArrayList<>();
 
     boolean canBuy = section.getBoolean("buy-enabled", true)
@@ -254,22 +251,22 @@ public class ShopManager implements Listener {
     boolean canSell = section.getBoolean("sell-enabled", true)
       && section.getInt("sell-price", -1) >= 0;
 
-    if (canBuy || canSell) lore.add("");
+    if (canBuy || canSell) lore.add(Component.empty());
 
     if (canBuy) {
-      lore.add("§aBuy: §f"
-        + section.getInt("buy-price") + " coins");
+      lore.add(RPGCraft.MM("&aBuy: &f"
+        + section.getInt("buy-price") + " coins"));
     }
 
     if (canSell) {
-      lore.add("§cSell: §f"
-        + section.getInt("sell-price") + " coins");
+      lore.add(RPGCraft.MM("&cSell: &f"
+        + section.getInt("sell-price") + " coins"));
     }
 
-    if (canBuy) lore.add("§7Left-click to buy");
-    if (canSell) lore.add("§7Right-click to sell");
+    if (canBuy) lore.add(RPGCraft.MM("&7Left-click to buy"));
+    if (canSell) lore.add(RPGCraft.MM("&7Right-click to sell"));
 
-    meta.setLore(lore);
+    meta.lore(lore);
     item.setItemMeta(meta);
   }
 
@@ -348,7 +345,7 @@ public class ShopManager implements Listener {
     }
 
     yamlGetter.sendMessage(player, "messages.shop.buy.success", "&aPurchased %amount% item(s) for %price% coins.",
-      Map.of("amount", item.getAmount(), "price", price), "success");
+      Map.of("amount", item.getAmount(), "price", price), "shopPurchase");
   }
 
   private void sell(Player player, ShopEntry entry) {
@@ -413,7 +410,7 @@ public class ShopManager implements Listener {
     moneyManager.addMoney(player, price);
 
     yamlGetter.sendMessage(player, "messages.shop.sell.success", "&aSold %amount% item(s) for %price% coins.",
-      Map.of("amount", amountToSell, "price", price), "success");
+      Map.of("amount", amountToSell, "price", price), "shopSale");
   }
 
   @EventHandler

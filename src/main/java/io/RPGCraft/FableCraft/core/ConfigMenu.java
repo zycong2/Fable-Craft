@@ -37,7 +37,7 @@ public class ConfigMenu implements Listener {
       return;
     }
 
-    GUI gui = new GUI("&6&lIn-Game Configuration", GUI.Rows.FIVE);
+    GUI gui = new GUI("&6&lIn-Game Configuration", GUI.Rows.FIVE).requirePermission(PERMISSION);
 
     // Categories
     gui.setItem(10, new GUIItem()
@@ -135,7 +135,7 @@ public class ConfigMenu implements Listener {
   // ------------------------------------------------------------------
 
   private static void openGeneralConfig(Player p) {
-    GUI gui = new GUI("&c&lGeneral Settings", GUI.Rows.FIVE);
+    GUI gui = new GUI("&c&lGeneral Settings", GUI.Rows.FIVE).requirePermission(PERMISSION);
     YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
 
     String prefix = config.getString("prefix", "&bAfter&aDusk &6»");
@@ -149,7 +149,7 @@ public class ConfigMenu implements Listener {
       .clickEvent(ctx -> {
         p.closeInventory();
         sendConfigMessage(p, "prefix.prompt", "&7Enter the new server prefix:");
-        ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+        ChatInputManager.waitForNextMessage(p, PERMISSION, (pl, msg) -> {
           yamlManager.getInstance().setEditing(true);
           config.set("prefix", io.RPGCraft.FableCraft.RPGCraft.deMM(msg).toString());
           yamlManager.getInstance().saveData();
@@ -226,7 +226,7 @@ public class ConfigMenu implements Listener {
   // ------------------------------------------------------------------
 
   private static void openStatsConfig(Player p) {
-    GUI gui = new GUI("&7&lStats Settings", GUI.Rows.FIVE);
+    GUI gui = new GUI("&7&lStats Settings", GUI.Rows.FIVE).requirePermission(PERMISSION);
     YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
 
     List<String> stats = List.of("Health", "Mana", "Regeneration", "Defense",
@@ -246,7 +246,7 @@ public class ConfigMenu implements Listener {
         .clickEvent(ctx -> {
           p.closeInventory();
           sendConfigMessage(p, "stats.prompt", "&7Enter the new default value for %stat%:", "stat", stat);
-          ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+          ChatInputManager.waitForNextMessage(p, PERMISSION, (pl, msg) -> {
             try {
               double value = Double.parseDouble(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
               yamlManager.getInstance().setEditing(true);
@@ -297,7 +297,7 @@ public class ConfigMenu implements Listener {
   // ------------------------------------------------------------------
 
   private static void openBankConfig(Player p) {
-    GUI gui = new GUI("&6&lBank Settings", GUI.Rows.THREE);
+    GUI gui = new GUI("&6&lBank Settings", GUI.Rows.THREE).requirePermission(PERMISSION);
     YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
 
     boolean deathTaxEnabled = config.getBoolean("bank.deathTax.enabled", true);
@@ -327,7 +327,7 @@ public class ConfigMenu implements Listener {
       .clickEvent(ctx -> {
         p.closeInventory();
         sendConfigMessage(p, "bank.percentPrompt", "&7Enter the death tax percentage (0-100):");
-        ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+        ChatInputManager.waitForNextMessage(p, PERMISSION, (pl, msg) -> {
           try {
             double value = Double.parseDouble(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
             value = Math.max(0, Math.min(100, value));
@@ -350,7 +350,7 @@ public class ConfigMenu implements Listener {
       .clickEvent(ctx -> {
         p.closeInventory();
         sendConfigMessage(p, "bank.maxLossPrompt", "&7Enter the maximum coin loss on death (0 = no cap):");
-        ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+        ChatInputManager.waitForNextMessage(p, PERMISSION, (pl, msg) -> {
           try {
             int value = Integer.parseInt(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
             yamlManager.getInstance().setEditing(true);
@@ -387,7 +387,7 @@ public class ConfigMenu implements Listener {
   // ------------------------------------------------------------------
 
   private static void openSkillsConfig(Player p) {
-    GUI gui = new GUI("&a&lSkills Settings", GUI.Rows.TWO);
+    GUI gui = new GUI("&a&lSkills Settings", GUI.Rows.TWO).requirePermission(PERMISSION);
 
     gui.setItem(0, new GUIItem()
       .material(Material.BOOK)
@@ -418,7 +418,7 @@ public class ConfigMenu implements Listener {
   // ------------------------------------------------------------------
 
   private static void openDisplayConfig(Player p) {
-    GUI gui = new GUI("&9&lDisplay Settings", GUI.Rows.THREE);
+    GUI gui = new GUI("&9&lDisplay Settings", GUI.Rows.THREE).requirePermission(PERMISSION);
     YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
 
     boolean sidebarEnabled = config.getBoolean("sidebar.enabled", true);
@@ -462,7 +462,7 @@ public class ConfigMenu implements Listener {
       .clickEvent(ctx -> {
         p.closeInventory();
         sendConfigMessage(p, "display.titlePrompt", "&7Enter the new sidebar title:");
-        ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+        ChatInputManager.waitForNextMessage(p, PERMISSION, (pl, msg) -> {
           yamlManager.getInstance().setEditing(true);
           config.set("sidebar.title", io.RPGCraft.FableCraft.RPGCraft.deMM(msg).toString());
           yamlManager.getInstance().saveData();
@@ -492,7 +492,7 @@ public class ConfigMenu implements Listener {
   // ------------------------------------------------------------------
 
   private static void openItemsMobsConfig(Player p) {
-    GUI gui = new GUI("&b&lItems & Mobs", GUI.Rows.THREE);
+    GUI gui = new GUI("&b&lItems & Mobs", GUI.Rows.THREE).requirePermission(PERMISSION);
     YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
 
     boolean unbreakable = config.getBoolean("items.unbreakable.enabled", true);
@@ -581,7 +581,7 @@ public class ConfigMenu implements Listener {
       .clickEvent(ctx -> {
         p.closeInventory();
         sendConfigMessage(p, "items.backgroundPrompt", "&7Enter the background material name (e.g., GRAY_STAINED_GLASS_PANE):");
-        ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+        ChatInputManager.waitForNextMessage(p, PERMISSION, (pl, msg) -> {
           String materialName = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().toUpperCase().trim();
           Material tested = Material.matchMaterial(materialName);
           if (tested == null || tested == Material.AIR) {
@@ -617,7 +617,7 @@ public class ConfigMenu implements Listener {
   // ------------------------------------------------------------------
 
   private static void openPlayerLevelConfig(Player p) {
-    GUI gui = new GUI("&8&lPlayer Level Settings", GUI.Rows.FOUR);
+    GUI gui = new GUI("&8&lPlayer Level Settings", GUI.Rows.FOUR).requirePermission(PERMISSION);
     YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
 
     boolean enabled = config.getBoolean("playerLevel.enabled", true);
@@ -649,7 +649,7 @@ public class ConfigMenu implements Listener {
       .clickEvent(ctx -> {
         p.closeInventory();
         sendConfigMessage(p, "playerLevel.maxPrompt", "&7Enter the maximum player level:");
-        ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+        ChatInputManager.waitForNextMessage(p, PERMISSION, (pl, msg) -> {
           try {
             int value = Integer.parseInt(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
             yamlManager.getInstance().setEditing(true);
@@ -672,7 +672,7 @@ public class ConfigMenu implements Listener {
       .clickEvent(ctx -> {
         p.closeInventory();
         sendConfigMessage(p, "playerLevel.basePrompt", "&7Enter the base XP requirement:");
-        ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+        ChatInputManager.waitForNextMessage(p, PERMISSION, (pl, msg) -> {
           try {
             double value = Double.parseDouble(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
             yamlManager.getInstance().setEditing(true);
@@ -695,7 +695,7 @@ public class ConfigMenu implements Listener {
       .clickEvent(ctx -> {
         p.closeInventory();
         sendConfigMessage(p, "playerLevel.perLevelPrompt", "&7Enter the XP per level:");
-        ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+        ChatInputManager.waitForNextMessage(p, PERMISSION, (pl, msg) -> {
           try {
             double value = Double.parseDouble(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
             yamlManager.getInstance().setEditing(true);
@@ -718,7 +718,7 @@ public class ConfigMenu implements Listener {
       .clickEvent(ctx -> {
         p.closeInventory();
         sendConfigMessage(p, "playerLevel.multiplierPrompt", "&7Enter the XP multiplier:");
-        ChatInputManager.waitForNextMessage(p, (pl, msg) -> {
+        ChatInputManager.waitForNextMessage(p, PERMISSION, (pl, msg) -> {
           try {
             double value = Double.parseDouble(io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString());
             yamlManager.getInstance().setEditing(true);

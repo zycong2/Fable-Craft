@@ -126,7 +126,7 @@ public class MainGUI implements Listener {
 
   /** Entry point of the ItemDB (also used by ItemEditor.createItem). Shows one icon per YAML file. */
   public static GUI itemDBMenu(Player player) {
-    GUI menu = new GUI("&eItemDB", GUI.Rows.FIVE);
+    GUI menu = new GUI("&eItemDB", GUI.Rows.FIVE).requirePermission("rpgcraft.itemDB");
 
     List<File> files = getItemFiles();
     for (int i = 0; i < files.size() && i < PAGE_SIZE; i++) {
@@ -154,7 +154,7 @@ public class MainGUI implements Listener {
   // ------------------------------------------------------------------
 
   public static GUI itemCategoryMenu(Player player, String category, int page) {
-    GUI menu = new GUI("&e" + category, GUI.Rows.FIVE);
+    GUI menu = new GUI("&e" + category, GUI.Rows.FIVE).requirePermission("rpgcraft.itemDB");
 
     File file = new File(itemDBFolder(), category + ".yml");
     List<String> names = loadItemNames(file);
@@ -209,7 +209,7 @@ public class MainGUI implements Listener {
         Player p = ce.player();
         p.closeInventory();
         p.sendMessage(yamlGetter.getMessage("messages.itemeditor.createItem", p, true));
-        ChatInputManager.waitForNextMessage(p, (pl, msg) ->
+        ChatInputManager.waitForNextMessage(p, "rpgcraft.itemDB", (pl, msg) ->
           ItemEditor.createItem(pl, RPGCraft.deMM(msg), YamlConfiguration.loadConfiguration(file)));
       }));
 

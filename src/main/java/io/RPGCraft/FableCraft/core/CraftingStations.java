@@ -23,6 +23,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import java.util.*;
 
 import static io.RPGCraft.FableCraft.RPGCraft.Colorize;
+import static io.RPGCraft.FableCraft.RPGCraft.MM;
 
 /**
  * Advanced crafting stations system: special crafting tables with unique recipes.
@@ -312,10 +313,10 @@ public class CraftingStations implements Listener {
     if (recipe.resultName != null || !recipe.resultLore.isEmpty()) {
       ItemMeta meta = result.getItemMeta();
       if (recipe.resultName != null) {
-        meta.setDisplayName(Colorize(recipe.resultName));
+        meta.displayName(MM(recipe.resultName));
       }
       if (!recipe.resultLore.isEmpty()) {
-        meta.setLore(Colorize(recipe.resultLore));
+        meta.lore(MM(recipe.resultLore));
       }
       result.setItemMeta(meta);
     }

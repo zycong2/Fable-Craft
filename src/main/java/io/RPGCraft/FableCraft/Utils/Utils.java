@@ -1,6 +1,5 @@
 package io.RPGCraft.FableCraft.Utils;
 
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.luckperms.api.LuckPermsProvider;
 import net.luckperms.api.model.group.Group;
 import org.bukkit.Bukkit;
@@ -51,7 +50,7 @@ public class Utils {
 
   public static void broadcast(String message){
     Bukkit.getOnlinePlayers().stream()
-      .forEach(player -> player.sendMessage(message));
+      .forEach(player -> player.sendMessage(io.RPGCraft.FableCraft.RPGCraft.MM(message)));
   }
 
   public static void sendPrefixedMessage(Player p, String message){
@@ -59,7 +58,7 @@ public class Utils {
   }
 
   public static void sendPrefixedMessage(Player p, String message, String prefix){
-    p.sendMessage(MiniMessage.miniMessage().deserialize(prefix + message));
+    p.sendMessage(io.RPGCraft.FableCraft.RPGCraft.MM(prefix + message));
   }
 
 }

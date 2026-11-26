@@ -8,6 +8,9 @@ import io.RPGCraft.FableCraft.core.CustomEnchantments;
 import io.RPGCraft.FableCraft.core.MainGUI;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
+import io.RPGCraft.FableCraft.commands.LootTableEditor;
+import io.RPGCraft.FableCraft.commands.ShopEditor;
+import io.RPGCraft.FableCraft.commands.SpellEditor;
 import io.RPGCraft.FableCraft.commands.mobs.mobsEditor;
 import io.RPGCraft.FableCraft.commands.quest.quests;
 import io.RPGCraft.FableCraft.listeners.ItemEditor.QuestEditor;
@@ -33,7 +36,10 @@ public class editor implements CommandInterface {
     "enchantments",
     "advancements",
     "mobs",
-    "quests"
+    "quests",
+    "lootTable",
+    "shops",
+    "spells"
   );
 
   @Override
@@ -118,6 +124,27 @@ public class editor implements CommandInterface {
           quests.openQuestsGUI(player);
         }
       }
+      case "loottable", "loottables" -> {
+        if (!player.hasPermission("rpgcraft.lootTable")) {
+          player.sendMessage(yamlGetter.getMessage("messages.editor.lootTables.noPermission", player, true));
+          return true;
+        }
+        LootTableEditor.openLootTables(player);
+      }
+      case "shop", "shops" -> {
+        if (!player.hasPermission("rpgcraft.shopEdit")) {
+          player.sendMessage(yamlGetter.getMessage("messages.editor.shops.noPermission", player, true));
+          return true;
+        }
+        ShopEditor.openShops(player);
+      }
+      case "spell", "spells" -> {
+        if (!player.hasPermission("rpgcraft.spells")) {
+          player.sendMessage(yamlGetter.getMessage("messages.editor.spells.noPermission", player, true));
+          return true;
+        }
+        SpellEditor.openSpells(player);
+      }
       default -> {
         player.sendMessage(MM(yamlManager.getInstance().getFileConfig("messages").getString("messages.editor.unknown", "").replace("%name%", editorName)));
         player.sendMessage(yamlGetter.getMessage("messages.editor.unknown.help", player, true));
@@ -138,7 +165,7 @@ public class editor implements CommandInterface {
       String prefix = args[0].toLowerCase(Locale.ROOT);
       List<String> completions = new ArrayList<>();
       for (String name : EDITOR_NAMES) {
-        if (name.startsWith(prefix)) {
+        if (name.toLowerCase(Locale.ROOT).startsWith(prefix)) {
           completions.add(name);
         }
       }
@@ -159,5 +186,8 @@ public class editor implements CommandInterface {
     p.sendMessage(yamlGetter.getMessage("messages.editor.help.advancements", p, true));
     p.sendMessage(yamlGetter.getMessage("messages.editor.help.mobs", p, true));
     p.sendMessage(yamlGetter.getMessage("messages.editor.help.quests", p, true));
+    p.sendMessage(yamlGetter.getMessage("messages.editor.help.lootTables", p, true));
+    p.sendMessage(yamlGetter.getMessage("messages.editor.help.shops", p, true));
+    p.sendMessage(yamlGetter.getMessage("messages.editor.help.spells", p, true));
   }
 }
