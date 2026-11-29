@@ -162,4 +162,3 @@ permissions:
   rpgcraft.chat.color:
     description: Allows use of color codes in chat messages
     default: op
-

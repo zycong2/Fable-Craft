@@ -307,6 +307,32 @@ Configure multi-step quests in the `quests` folder (YAML files). Each quest is t
 | `get` | Collect items | `item`, `value` |
 | `talkToNPC` | Talk to an NPC | `NPCName`, optional `talk`, `removeItems`, `giveItems` |
 
+The number of steps is detected automatically from the numbered entries under `steps` (`1`, `2`, `3`, ...); do not add a separate `steps.amount` value.
+
+**NPC Quest Offers:**
+
+The default behavior is controlled by `quests.npc.ask-before-start` in `config.yml` (default: `false`). A quest's optional `ask-before-start` value overrides that default; if it is omitted, the config default is used. When enabled, talking to an NPC shows clickable **Accept** and **Deny** chat options, and the quest and its opening dialogue start only after acceptance. The setting can also be toggled in `/rpgcraft editor quests`.
+
+```yaml
+quests:
+  npc:
+    ask-before-start: false
+```
+
+```yaml
+quests:
+  John:
+    quest:
+      myQuest:
+        name: "&6A New Quest"
+        ask-before-start: true
+        steps:
+          1:
+            type: kill
+            entity: ZOMBIE
+            value: 10
+```
+
 **Auto-Start Triggers:**
 
 Quests can start automatically without clicking an NPC:
@@ -323,7 +349,6 @@ quests:
           delay: 20
           permission: ""
         steps:
-          amount: 1
           1:
             type: kill
             entity: ZOMBIE
@@ -810,7 +835,7 @@ Run `/rpgcraft editor quests` to open the quest editor (requires `rpgcraft.quest
 **Quest Editor Features (Admin View):**
 - Browse all quests grouped by NPC
 - Create new quests under any NPC
-- Edit quest properties: name, order, min-level, steps amount, rewards, and default location
+- Edit quest properties: name, order, min-level, rewards, and default location; step count is detected automatically
 - Edit individual steps: type (kill/get/talkToNPC), value, entity, item, NPC name
 - Edit step actions: dialogue lines, remove items, give items
 - Edit step-specific locations
@@ -1405,6 +1430,18 @@ The `/rpgcraft editor` command provides access to all in-game editors through a 
 All editors require `rpgcraft.editor` plus the specific permission listed above. Run `/rpgcraft editor` without arguments to see the help list. Tab completion is supported for editor names.
 
 ---
+
+### 🤖 Standalone Fake-Player Test Plugin
+
+Fake-player testing is provided by the separate `fakeplayers-plugin` project, not by the RPGCraft plugin. It uses real localhost client connections to exercise RPGCraft's player-facing party features. Bots randomly issue party create, invite, accept, list, and leave actions from a hard-coded allowlist; they never run editor or administrative commands. See [`fakeplayers-plugin/README.md`](fakeplayers-plugin/README.md) for build and install instructions.
+
+```text
+/fakeplayers start <1-5>
+/fakeplayers status
+/fakeplayers stop
+```
+
+Requires `fakeplayers.control` (OP by default) and RPGCraft installed. For safety, bots only connect to `127.0.0.1`, and the command refuses to start unless this is a dedicated test server with `server-ip=127.0.0.1`, `online-mode=false`, and `enforce-secure-profile=false` in `server.properties`. Never expose an offline-mode server to the network; do not disable authentication on a production server.
 
 ### 🔧 Commands
 

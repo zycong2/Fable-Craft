@@ -10,6 +10,8 @@ import io.RPGCraft.FableCraft.core.PlayerLevel.PlayerLevel;
 import io.RPGCraft.FableCraft.core.Stats.Stats;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -19,6 +21,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,6 +57,8 @@ public class questManager {
   /** The node between the NPC name and the quest id: npc.quest.questId */
   private static final String QUEST_NODE = "quest";
   private static final String SELECTED_QUEST_KEY = "selected_quest";
+  private static final long QUEST_OFFER_EXPIRY_TICKS = 20 * 60L;
+  private static final QuestOfferRegistry pendingQuestOffers = new QuestOfferRegistry();
 
   // ------------------------------------------------------------------
   // Quest lookup: questId -> "NpcName.quest.questId"
@@ -78,9 +83,10 @@ public class questManager {
    * Works whether getAllNodesInDB returns plain keys or full paths.
    */
   static List<String> childKeys(String path) {
-    List<String> keys = new ArrayList<>();
     var all = getAllNodesInDB("quests", path);
-    if (all == null) return keys;
+    if (all == null) return new ArrayList<>();
+    List<String> keys = new ArrayList<>();
+    Set<String> seen = new HashSet<>();
 
     for (Object node : all) {
       for (String raw : node.toString().replace("[", "").replace("]", "").split(", ")) {
@@ -89,7 +95,7 @@ public class questManager {
         if (!path.isEmpty() && key.startsWith(path + ".")) key = key.substring(path.length() + 1);
         int dot = key.indexOf('.');
         if (dot > 0) key = key.substring(0, dot);
-        if (!key.isEmpty() && !keys.contains(key)) keys.add(key);
+        if (!key.isEmpty() && seen.add(key)) keys.add(key);
       }
     }
     return keys;
@@ -125,10 +131,41 @@ public class questManager {
     return index.get(key);
   }
 
-  /** quests.<npc>.quest.<quest>.<field> (e.g. field "name" or "steps.amount"). Null if missing. */
+  /** quests.<npc>.quest.<quest>.<field> (e.g. field "name"). Null if missing. */
   public static Object questOption(String quest, String field) {
     String root = questPath(quest);
     return root == null ? null : yamlGetter.getPathInDB("quests", root + "." + field);
+  }
+
+  /** Highest configured numbered step for a quest, or zero when it has no numbered steps. */
+  public static int getTotalSteps(String quest) {
+    String path = questPath(quest);
+    return path == null ? 0 : highestStepNumber(childKeys(path + ".steps"));
+  }
+
+  static int highestStepNumber(Collection<String> stepKeys) {
+    int highest = 0;
+    if (stepKeys == null) return highest;
+
+    for (String key : stepKeys) {
+      try {
+        highest = Math.max(highest, Integer.parseInt(key));
+      } catch (NumberFormatException ignored) {
+        // Ignore legacy keys such as "amount" and other non-step entries.
+      }
+    }
+    return highest;
+  }
+
+  public static boolean shouldAskBeforeStart(String quest) {
+    Object questSetting = questOption(quest, "ask-before-start");
+    var config = yamlManager.getInstance().getFileConfig("config");
+    boolean configuredDefault = config != null && config.getBoolean("quests.npc.ask-before-start", false);
+    return resolveAskBeforeStart(questSetting, configuredDefault);
+  }
+
+  static boolean resolveAskBeforeStart(Object questSetting, boolean configuredDefault) {
+    return questSetting == null ? configuredDefault : Boolean.parseBoolean(String.valueOf(questSetting));
   }
 
   /** Case/colour-insensitive lookup of the NPC's section in the quests file. */
@@ -314,7 +351,7 @@ public class questManager {
   /** Move to the next step, or finish the quest if that was the last one. */
   public static void advanceStep(Player p, String quest) {
     int next = getStep(p, quest) + 1;
-    int total = toInt(questOption(quest, "steps.amount"), 0);
+    int total = getTotalSteps(quest);
 
     if (next > total) {
       finishedQuest(p, quest);
@@ -424,7 +461,7 @@ public class questManager {
   }
 
   public static void talkedNPC(Player p, String NPC) {
-    if (isTalkLocked(p)) return;
+    if (isTalkLocked(p) || pendingQuestOffers.hasOffer(p.getUniqueId())) return;
 
     List<String> active = getActiveQuests(p);
     boolean blocked = false;
@@ -594,15 +631,87 @@ public class questManager {
         return;
       }
 
-      startQuest(p, quest);
-      lockTalk(p, 0);
-
-      // The quest giver usually opens with a talkToNPC step 1: play it right away,
-      // so the click that starts the quest also gives the intro dialogue/items.
-      if (handleTalkStep(p, quest, NPC) == TalkResult.BLOCKED) {
-        sendMissingItems(p);
+      if (shouldAskBeforeStart(quest)) {
+        sendQuestOffer(p, quest, NPC);
+      } else {
+        startOfferedQuest(p, quest, NPC);
       }
       return; // one new quest per click
+    }
+  }
+
+  private static void sendQuestOffer(Player p, String quest, String npc) {
+    UUID playerId = p.getUniqueId();
+    QuestOfferRegistry.Offer offer = pendingQuestOffers.create(playerId, quest, npc);
+    Bukkit.getScheduler().runTaskLater(RPGCraft.getPlugin(),
+      () -> pendingQuestOffers.expire(playerId, offer), QUEST_OFFER_EXPIRY_TICKS);
+
+    Object configuredName = questOption(quest, "name");
+    String questName = configuredName == null ? quest : configuredName.toString();
+    Component message = MM("&e" + npc + " &fwould like you to start &6" + questName + "&f. ")
+      .append(MM("&a[Accept]").clickEvent(ClickEvent.runCommand(
+        "/rpgcraft quests accept " + offer.token())))
+      .append(MM(" &c[Deny]").clickEvent(ClickEvent.runCommand(
+        "/rpgcraft quests deny " + offer.token())));
+    p.sendMessage(message);
+    lockTalk(p, 0);
+  }
+
+  /** Responds only to the player's current, one-time NPC quest offer. */
+  public static void respondToQuestOffer(Player p, String action, String token) {
+    if (!action.equalsIgnoreCase("accept") && !action.equalsIgnoreCase("deny")) return;
+
+    UUID playerId = p.getUniqueId();
+    QuestOfferRegistry.Offer offer = pendingQuestOffers.consume(playerId, token);
+    if (offer == null) {
+      p.sendMessage(MM("&cThat quest offer has expired, is no longer available, or was already answered."));
+      return;
+    }
+
+    if (action.equalsIgnoreCase("deny")) {
+      p.sendMessage(MM("&7You declined the quest offer."));
+      return;
+    }
+
+    if (!isNextQuestOffer(p, offer)) {
+      p.sendMessage(MM("&cThis quest offer is no longer available."));
+      return;
+    }
+    if (!meetsLevelRequirement(p, offer.quest())) {
+      sendLevelRequirementMessage(p, getMinLevel(offer.quest()));
+      return;
+    }
+
+    startOfferedQuest(p, offer.quest(), offer.npc());
+  }
+
+  private static boolean isNextQuestOffer(Player p, QuestOfferRegistry.Offer offer) {
+    String npcKey = findNpcKey(offer.npc());
+    if (npcKey == null || questPath(offer.quest()) == null) return false;
+
+    List<String> completed = getCompletedQuests(p);
+    List<String> active = getActiveQuests(p);
+    for (String id : questsOf(npcKey)) {
+      String quest = normalizeId(id);
+      if (completed.contains(quest)) continue;
+      if (active.contains(quest)) return false;
+      return quest.equals(offer.quest());
+    }
+    return false;
+  }
+
+  private static void startOfferedQuest(Player p, String quest, String npc) {
+    String normalizedQuest = normalizeId(quest);
+    if (getActiveQuests(p).contains(normalizedQuest)) return;
+
+    startQuest(p, quest);
+    if (!getActiveQuests(p).contains(normalizedQuest)) return;
+    lockTalk(p, 0);
+
+    // The quest giver usually opens with a talkToNPC step 1: play it right away,
+    // so accepting the offer (or starting immediately) also gives the intro dialogue.
+    if (handleTalkStep(p, quest, npc) == TalkResult.BLOCKED) {
+      sendMissingItems(p);
     }
   }
 
@@ -614,50 +723,21 @@ public class questManager {
    * Counts matching items across all storage slots.
    * Works with items spread across multiple stacks and custom item metadata.
    */
-  private static int countMatching(Player p, ItemStack probe) {
-    if (probe == null) return 0;
-
-    int total = 0;
-
-    for (ItemStack item : p.getInventory().getStorageContents()) {
-      if (item != null && item.isSimilar(probe)) {
-        total += item.getAmount();
-      }
-    }
-
-    return total;
+  private static int countMatching(Player p, String itemId) {
+    return QuestItemInventory.countMatching(p.getInventory().getStorageContents(),
+      item -> questEvents.matchesQuestItem(item, itemId));
   }
 
   /**
    * Removes the requested amount across multiple slots.
    * Returns true only if the full amount was removed.
    */
-  private static boolean removeMatching(Player p, ItemStack probe, int amount) {
-    if (probe == null || amount <= 0) return false;
-
-    // Check first so we never partially remove an item requirement.
-    if (countMatching(p, probe) < amount) return false;
-
-    int remaining = amount;
+  private static boolean removeMatching(Player p, String itemId, int amount) {
     ItemStack[] contents = p.getInventory().getStorageContents();
-
-    for (int slot = 0; slot < contents.length && remaining > 0; slot++) {
-      ItemStack item = contents[slot];
-
-      if (item == null || !item.isSimilar(probe)) continue;
-
-      int take = Math.min(item.getAmount(), remaining);
-      remaining -= take;
-
-      if (take == item.getAmount()) {
-        contents[slot] = null;
-      } else {
-        item.setAmount(item.getAmount() - take);
-      }
-    }
-
+    if (!QuestItemInventory.removeMatching(contents,
+      item -> questEvents.matchesQuestItem(item, itemId), amount)) return false;
     p.getInventory().setStorageContents(contents);
-    return remaining == 0;
+    return true;
   }
 
   /**
@@ -673,16 +753,7 @@ public class questManager {
     // The items this step will consume.
     for (Object raw : toRemove) {
       Entry e = Entry.parse(raw);
-      ItemStack probe = buildStack(e.id(), 1);
-
-      if (probe == null) {
-        Bukkit.getLogger().warning(
-          "[Quests] Unknown item '" + e.id() + "' in " + quest + " step " + step
-        );
-        return false;
-      }
-
-      if (countMatching(p, probe) < e.amount()) {
+      if (countMatching(p, e.id()) < e.amount()) {
         return false;
       }
     }
@@ -700,9 +771,7 @@ public class questManager {
 
       if (itemId == null) return false;
 
-      ItemStack probe = buildStack(itemId.toString(), 1);
-
-      if (probe == null || countMatching(p, probe) < required) {
+      if (countMatching(p, itemId.toString()) < required) {
         return false;
       }
     }
@@ -714,9 +783,7 @@ public class questManager {
   private static boolean removeItems(Player p, String quest, int step) {
     for (Object raw : actionList(quest, step, "removeItems")) {
       Entry e = Entry.parse(raw);
-      ItemStack probe = buildStack(e.id(), 1);
-
-      if (probe == null || !removeMatching(p, probe, e.amount())) {
+      if (!removeMatching(p, e.id(), e.amount())) {
         Bukkit.getLogger().warning(
           "[Quests] Could not remove " + e.amount() + "x " + e.id()
             + " for " + p.getName() + " in quest " + quest + " step " + step

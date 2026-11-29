@@ -16,8 +16,9 @@ public class Actionbar implements Runnable{
   @Override
   public void run() {
     if (!Boolean.valueOf(yamlManager.getInstance().getOption("config", "actionbar.enabled").toString())) { return; }
+    Object message = yamlManager.getInstance().getFileConfig("config").get("actionbar.message");
     for(Player p : Bukkit.getOnlinePlayers()) {
-      p.sendActionBar(MM(getActionBar(p, true).toString()));
+      p.sendActionBar(MM(getActionBar(message, p, true)));
     }
   }
 }

@@ -183,7 +183,7 @@ public class questEvents implements Listener {
    * Custom items are matched using the actual ItemStack metadata
    * created by yamlManager, including its PDC data.
    */
-  private static boolean matchesQuestItem(
+  static boolean matchesQuestItem(
     ItemStack actual,
     String wanted
   ) {
@@ -313,7 +313,10 @@ public class questEvents implements Listener {
   }
 
   private static void markAutoStarted(Player p, String quest) {
-    Set<String> set = getAutoStartedQuests(p);
+    markAutoStarted(p, quest, getAutoStartedQuests(p));
+  }
+
+  private static void markAutoStarted(Player p, String quest, Set<String> set) {
     set.add(quest);
     PDCHelper.setPlayerPDC("auto_started_quests", p, String.join(";", set));
   }
@@ -352,6 +355,10 @@ public class questEvents implements Listener {
   private static void checkAutoStart(Player p, String triggerType, String extra) {
     if (p == null || !p.isOnline()) return;
 
+    Set<String> autoStarted = getAutoStartedQuests(p);
+    Set<String> active = new HashSet<>(getActiveQuests(p));
+    Set<String> completed = new HashSet<>(getCompletedQuests(p));
+
     // Gather all quests that have an auto-start section matching this trigger.
     for (String npcKey : childKeysInDB("")) {
       for (String id : childKeysInDB(npcKey + ".quest")) {
@@ -378,7 +385,7 @@ public class questEvents implements Listener {
         Object once = yamlGetter.getPathInDB("quests", node + ".once");
         boolean oncePerPlayer = once == null || Boolean.parseBoolean(once.toString());
 
-        if (oncePerPlayer && getAutoStartedQuests(p).contains(questId))
+        if (oncePerPlayer && autoStarted.contains(questId))
           continue;
 
         // Check level requirement
@@ -389,9 +396,9 @@ public class questEvents implements Listener {
         }
 
         // Don't start if already active or completed
-        if (getActiveQuests(p).contains(questId))
+        if (active.contains(questId))
           continue;
-        if (getCompletedQuests(p).contains(questId))
+        if (completed.contains(questId))
           continue;
 
         // Apply optional delay
@@ -409,7 +416,8 @@ public class questEvents implements Listener {
           }, delay);
         } else {
           startQuest(p, questId);
-          if (oncePerPlayer) markAutoStarted(p, questId);
+          active.add(questId);
+          if (oncePerPlayer) markAutoStarted(p, questId, autoStarted);
           debug("auto-start: " + questId + " for " + p.getName() + " (trigger: " + triggerType + ")");
         }
       }

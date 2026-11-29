@@ -120,10 +120,12 @@ public final class RPGCraft extends JavaPlugin {
     new CraftingStations().init();
     Achievements.loadAdvancements(this);
 
-    this.getCommand("RPGCraft").setTabCompleter(new CommandManager());
-    this.getCommand("RPGCraft").setExecutor(new CommandManager());
+    CommandManager commandManager = new CommandManager();
+    this.getCommand("RPGCraft").setTabCompleter(commandManager);
+    this.getCommand("RPGCraft").setExecutor(commandManager);
 
     registerListeners(
+      Sidebar.getInstance(),
       new mainListeners(),
       new buildHelper(),
       new mobs(),
@@ -177,12 +179,12 @@ public final class RPGCraft extends JavaPlugin {
       for (Player p : Bukkit.getOnlinePlayers()) {
         if (p.isDead()) continue; // never touch dead players
         try {
-          double maxHealth = Double.parseDouble(getPlayerPDC("Health", p));
-          double maxMana = Double.parseDouble(getPlayerPDC("Mana", p));
           List<org.bukkit.metadata.MetadataValue> healthMeta = p.getMetadata("currentHealth");
           List<org.bukkit.metadata.MetadataValue> manaMeta = p.getMetadata("currentMana");
           if (healthMeta.isEmpty() || manaMeta.isEmpty()) continue;
 
+          double maxHealth = Double.parseDouble(getPlayerPDC("Health", p));
+          double maxMana = Double.parseDouble(getPlayerPDC("Mana", p));
           double currentHealth = healthMeta.getFirst().asDouble();
           double currentMana = manaMeta.getFirst().asDouble();
 

@@ -49,6 +49,10 @@ public class yamlGetter {
 
   public static String getActionBar(Player target, boolean round) {
     Object a = yamlManager.getInstance().getFileConfig("config").get("actionbar.message");
+    return getActionBar(a, target, round);
+  }
+
+  public static String getActionBar(Object a, Player target, boolean round) {
     if (a == null) {
       return Colorize("&cOption not found");
     } else if (a instanceof String s) {

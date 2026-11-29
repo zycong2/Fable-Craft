@@ -15,9 +15,11 @@ import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * In-game configuration menu: allows players with permission to view and
@@ -95,6 +97,14 @@ public class ConfigMenu implements Listener {
             "",
             "&eClick to configure")
       .clickEvent(ctx -> openPlayerLevelConfig(p)));
+
+    gui.setItem(26, new GUIItem()
+      .material(Material.OAK_SAPLING)
+      .name("&2&lBlock & Quest Settings")
+      .lore("&7Block restoration and quest NPCs",
+            "",
+            "&eClick to configure")
+      .clickEvent(ctx -> openBlockQuestConfig(p)));
 
     // Reload button
     gui.setItem(36, new GUIItem()
@@ -203,6 +213,19 @@ public class ConfigMenu implements Listener {
         openGeneralConfig(p);
       }));
 
+    addListSetting(gui, p, config, "autoMod.bannedWords", 20, Material.PAPER,
+      "Banned Words", ",", "Enter banned words separated by commas:");
+    addChoiceSetting(gui, p, config, "autoMod.punishments.3.type", 22, Material.ANVIL,
+      "Warning 3 Punishment", "Choose the warning 3 punishment:",
+      config.getString("autoMod.punishments.3.type", "tempBan"), List.of("tempBan", "permBan"));
+    addStringSetting(gui, p, config, "autoMod.punishments.3.duration", 24, Material.CLOCK,
+      "Warning 3 Ban Duration", "Enter the temporary ban duration (e.g. 1D):", "1D");
+    addChoiceSetting(gui, p, config, "autoMod.punishments.5.type", 26, Material.BARRIER,
+      "Warning 5 Punishment", "Choose the warning 5 punishment:",
+      config.getString("autoMod.punishments.5.type", "permBan"), List.of("tempBan", "permBan"));
+    addStringSetting(gui, p, config, "autoMod.punishments.5.duration", 28, Material.CLOCK,
+      "Warning 5 Ban Duration", "Enter the temporary ban duration (e.g. 1D):", "1D");
+
     // Back button
     gui.setItem(40, new GUIItem()
       .material(Material.ARROW)
@@ -259,6 +282,15 @@ public class ConfigMenu implements Listener {
           });
         }));
       slot++;
+    }
+
+    List<String> displayedStats = List.of("Health", "Regeneration", "Defense", "Mana",
+      "ManaRegeneration", "AttackDamage", "MovementSpeed", "Durability", "Minuselevel");
+    for (int i = 0; i < displayedStats.size(); i++) {
+      String stat = displayedStats.get(i);
+      addStringSetting(gui, p, config, "stats." + stat + ".char", 9 + i, getStatMaterial(stat),
+        stat + " Display Character", "Enter the character or text to display for " + stat + ":",
+        config.getString("stats." + stat + ".char", ""));
     }
 
     // Back button
@@ -387,23 +419,24 @@ public class ConfigMenu implements Listener {
   // ------------------------------------------------------------------
 
   private static void openSkillsConfig(Player p) {
-    GUI gui = new GUI("&a&lSkills Settings", GUI.Rows.TWO).requirePermission(PERMISSION);
+    GUI gui = new GUI("&a&lSkills Settings", GUI.Rows.FIVE).requirePermission(PERMISSION);
+    YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
 
-    gui.setItem(0, new GUIItem()
-      .material(Material.BOOK)
-      .name("&7Skill Configuration")
-      .lore("&7Skill definitions are stored in the",
-            "&7skills database folder.",
-            "",
-            "&7Edit the YAML files directly."));
+    List<String> skills = List.of("general", "Combat", "Mining", "Foraging");
+    for (int i = 0; i < skills.size(); i++) {
+      String skill = skills.get(i);
+      addIntegerSetting(gui, p, config, "skills." + skill + ".default", i * 2,
+        Material.EXPERIENCE_BOTTLE, skill + " Default Level",
+        "Enter the default level for " + skill + ":", config.getInt("skills." + skill + ".default", 0), 0);
+    }
 
-    gui.setItem(4, new GUIItem()
+    gui.setItem(40, new GUIItem()
       .material(Material.ARROW)
       .name("&e&lBack")
       .lore("&7Return to main config menu")
       .clickEvent(ctx -> openConfigMenu(p)));
 
-    for (int i = 0; i < 18; i++) {
+    for (int i = 0; i < 45; i++) {
       if (gui.getInventory().getItem(i) != null) continue;
       gui.setItem(i, new GUIItem()
         .material(Material.GRAY_STAINED_GLASS_PANE)
@@ -469,6 +502,12 @@ public class ConfigMenu implements Listener {
           sendConfigMessage(pl, "display.titleUpdated", "&aSidebar title updated!");
         });
       }));
+
+    addStringSetting(gui, p, config, "actionbar.message", 6, Material.NAME_TAG,
+      "Actionbar Message", "Enter the actionbar message template:",
+      config.getString("actionbar.message", ""));
+    addListSetting(gui, p, config, "sidebar.lines", 8, Material.WRITABLE_BOOK,
+      "Sidebar Lines", "|", "Enter sidebar lines separated by | (empty lines can be left blank):");
 
     // Back button
     gui.setItem(13, new GUIItem()
@@ -595,6 +634,15 @@ public class ConfigMenu implements Listener {
         });
       }));
 
+    gui.setItem(10, new GUIItem()
+      .material(Material.ITEM_FRAME)
+      .name("&7Item Defaults & Display")
+      .lore("&7Default item values and lore",
+            "&7rarity display names",
+            "",
+            "&eClick to configure")
+      .clickEvent(ctx -> openItemDefaultsConfig(p)));
+
     // Back button
     gui.setItem(13, new GUIItem()
       .material(Material.ARROW)
@@ -612,12 +660,72 @@ public class ConfigMenu implements Listener {
     gui.open(p);
   }
 
+  private static void openItemDefaultsConfig(Player p) {
+    GUI gui = new GUI("&b&lItem Defaults & Display", GUI.Rows.FIVE).requirePermission(PERMISSION);
+    YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
+
+    List<String> paths = List.of(
+      "items.default.Item", "items.default.File",
+      "items.display.rarity.common", "items.display.rarity.uncommon",
+      "items.display.rarity.rare", "items.display.rarity.epic",
+      "items.display.rarity.legendary", "items.lore.prefix", "items.lore.suffix"
+    );
+    List<String> names = List.of(
+      "Default Item Material", "Default Item File", "Common Rarity Name",
+      "Uncommon Rarity Name", "Rare Rarity Name", "Epic Rarity Name",
+      "Legendary Rarity Name", "Item Lore Prefix", "Item Lore Suffix"
+    );
+    for (int i = 0; i < paths.size(); i++) {
+      String path = paths.get(i);
+      String value = config.getString(path, "");
+      addStringSetting(gui, p, config, path, i, Material.NAME_TAG, names.get(i),
+        "Enter the new value for " + names.get(i) + ":", value);
+    }
+
+    gui.setItem(40, new GUIItem()
+      .material(Material.ARROW)
+      .name("&e&lBack")
+      .lore("&7Return to item settings")
+      .clickEvent(ctx -> openItemsMobsConfig(p)));
+    fillConfigGui(gui, 45);
+    gui.open(p);
+  }
+
+  private static void openBlockQuestConfig(Player p) {
+    GUI gui = new GUI("&2&lBlock & Quest Settings", GUI.Rows.FIVE).requirePermission(PERMISSION);
+    YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
+
+    addBooleanSetting(gui, p, config, "placing.enabled", 0, Material.BRICKS, true,
+      "Placed Block Restoration", () -> openBlockQuestConfig(p));
+    addIntegerSetting(gui, p, config, "placing.removeTime", 2, Material.CLOCK,
+      "Placed Block Removal Delay", "Enter placed block removal delay in seconds:",
+      config.getInt("placing.removeTime", 60), 0);
+    addBooleanSetting(gui, p, config, "breaking.enabled", 4, Material.STONE, true,
+      "Broken Block Restoration", () -> openBlockQuestConfig(p));
+    addIntegerSetting(gui, p, config, "breaking.removeTime", 6, Material.CLOCK,
+      "Broken Block Restore Delay", "Enter broken block restore delay in seconds:",
+      config.getInt("breaking.removeTime", 60), 0);
+    addBooleanSetting(gui, p, config, "quests.npc.ask-before-start", 8, Material.WRITABLE_BOOK, false,
+      "Ask Before Starting Quests", () -> openBlockQuestConfig(p));
+    addIntegerSetting(gui, p, config, "quests.npc.talk.delay", 10, Material.REPEATER,
+      "Quest NPC Talk Delay", "Enter the quest NPC talk delay in ticks:",
+      config.getInt("quests.npc.talk.delay", 40), 0);
+
+    gui.setItem(40, new GUIItem()
+      .material(Material.ARROW)
+      .name("&e&lBack")
+      .lore("&7Return to main config menu")
+      .clickEvent(ctx -> openConfigMenu(p)));
+    fillConfigGui(gui, 45);
+    gui.open(p);
+  }
+
   // ------------------------------------------------------------------
   // Player Level Settings
   // ------------------------------------------------------------------
 
   private static void openPlayerLevelConfig(Player p) {
-    GUI gui = new GUI("&8&lPlayer Level Settings", GUI.Rows.FOUR).requirePermission(PERMISSION);
+    GUI gui = new GUI("&8&lPlayer Level Settings", GUI.Rows.FIVE).requirePermission(PERMISSION);
     YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
 
     boolean enabled = config.getBoolean("playerLevel.enabled", true);
@@ -731,14 +839,39 @@ public class ConfigMenu implements Listener {
         });
       }));
 
+    addDoubleSetting(gui, p, config, "playerLevel.vanilla-xp-multiplier", 18,
+      Material.EXPERIENCE_BOTTLE, "Vanilla XP Multiplier",
+      "Enter the multiplier for vanilla XP:", config.getDouble("playerLevel.vanilla-xp-multiplier", 1.0), 0);
+    addDoubleSetting(gui, p, config, "playerLevel.skill-xp-multiplier", 20,
+      Material.ENCHANTED_BOOK, "Skill XP Multiplier",
+      "Enter the multiplier for skill XP:", config.getDouble("playerLevel.skill-xp-multiplier", 0.5), 0);
+    addDoubleSetting(gui, p, config, "playerLevel.skill-levelup-bonus", 22,
+      Material.GOLDEN_APPLE, "Skill Level-Up XP Bonus",
+      "Enter the player-level XP bonus for a skill level-up:",
+      config.getDouble("playerLevel.skill-levelup-bonus", 100), 0);
+    addBooleanSetting(gui, p, config, "playerLevel.bossbar.enabled", 24,
+      Material.BEACON, true, "Player Level Boss Bar", () -> openPlayerLevelConfig(p));
+    addStringSetting(gui, p, config, "playerLevel.bossbar.title", 26, Material.NAME_TAG,
+      "Boss Bar Title", "Enter the boss bar title template:",
+      config.getString("playerLevel.bossbar.title", "&6⭐ &fPlayer Level %level% &8| &f%xp%/%required% XP"));
+    addChoiceSetting(gui, p, config, "playerLevel.bossbar.color", 28, Material.GREEN_DYE,
+      "Boss Bar Color", "Enter a boss bar color:", config.getString("playerLevel.bossbar.color", "GREEN"),
+      List.of("PINK", "BLUE", "RED", "GREEN", "YELLOW", "PURPLE", "WHITE"));
+    addChoiceSetting(gui, p, config, "playerLevel.bossbar.style", 30, Material.IRON_BARS,
+      "Boss Bar Style", "Enter a boss bar style:", config.getString("playerLevel.bossbar.style", "PROGRESS"),
+      List.of("PROGRESS", "NOTCHED_6", "NOTCHED_10", "NOTCHED_12", "NOTCHED_20"));
+    addIntegerSetting(gui, p, config, "playerLevel.bossbar.duration-ticks", 32,
+      Material.CLOCK, "Boss Bar Duration", "Enter the boss bar duration in ticks:",
+      config.getInt("playerLevel.bossbar.duration-ticks", 80), 1);
+
     // Back button
-    gui.setItem(29, new GUIItem()
+    gui.setItem(40, new GUIItem()
       .material(Material.ARROW)
       .name("&e&lBack")
       .lore("&7Return to main config menu")
       .clickEvent(ctx -> openConfigMenu(p)));
 
-    for (int i = 0; i < 36; i++) {
+    for (int i = 0; i < 45; i++) {
       if (gui.getInventory().getItem(i) != null) continue;
       gui.setItem(i, new GUIItem()
         .material(Material.GRAY_STAINED_GLASS_PANE)
@@ -746,6 +879,171 @@ public class ConfigMenu implements Listener {
     }
 
     gui.open(p);
+  }
+
+  private static void addStringSetting(GUI gui, Player player, YamlConfiguration config, String path,
+                                       int slot, Material material, String name, String prompt,
+                                       String defaultValue) {
+    String current = config.getString(path, defaultValue);
+    gui.setItem(slot, new GUIItem()
+      .material(material)
+      .name("&7" + name)
+      .lore("&7Current: &f" + current,
+        "",
+        "&eClick to change via chat")
+      .clickEvent(ctx -> {
+        player.closeInventory();
+        player.sendMessage(RPGCraft.MM(prompt));
+        ChatInputManager.waitForNextMessage(player, PERMISSION, (pl, msg) -> {
+          String value = RPGCraft.plaintext(msg).toString();
+          yamlManager.getInstance().setEditing(true);
+          config.set(path, value);
+          yamlManager.getInstance().saveData();
+          pl.sendMessage(RPGCraft.MM("&a" + name + " updated."));
+        });
+      }));
+  }
+
+  private static void addListSetting(GUI gui, Player player, YamlConfiguration config, String path,
+                                     int slot, Material material, String name, String delimiter,
+                                     String prompt) {
+    List<String> current = config.getStringList(path);
+    gui.setItem(slot, new GUIItem()
+      .material(material)
+      .name("&7" + name)
+      .lore("&7Current: &f" + String.join(delimiter.equals("|") ? " | " : delimiter + " ", current),
+        "",
+        "&eClick to edit the list via chat")
+      .clickEvent(ctx -> {
+        player.closeInventory();
+        player.sendMessage(RPGCraft.MM(prompt));
+        ChatInputManager.waitForNextMessage(player, PERMISSION, (pl, msg) -> {
+          List<String> values = parseDelimitedList(RPGCraft.plaintext(msg).toString(), delimiter);
+          yamlManager.getInstance().setEditing(true);
+          config.set(path, values);
+          yamlManager.getInstance().saveData();
+          pl.sendMessage(RPGCraft.MM("&a" + name + " updated."));
+        });
+      }));
+  }
+
+  static List<String> parseDelimitedList(String input, String delimiter) {
+    if (input.isBlank()) return List.of();
+    return Arrays.stream(input.split(Pattern.quote(delimiter), -1))
+      .map(String::trim)
+      .toList();
+  }
+
+  private static void addIntegerSetting(GUI gui, Player player, YamlConfiguration config, String path,
+                                        int slot, Material material, String name, String prompt,
+                                        int current, int minimum) {
+    gui.setItem(slot, new GUIItem()
+      .material(material)
+      .name("&7" + name)
+      .lore("&7Current: &f" + current,
+        "",
+        "&eClick to change via chat")
+      .clickEvent(ctx -> {
+        player.closeInventory();
+        player.sendMessage(RPGCraft.MM(prompt));
+        ChatInputManager.waitForNextMessage(player, PERMISSION, (pl, msg) -> {
+          try {
+            int value = Integer.parseInt(RPGCraft.plaintext(msg).toString().trim());
+            if (value < minimum) throw new NumberFormatException();
+            yamlManager.getInstance().setEditing(true);
+            config.set(path, value);
+            yamlManager.getInstance().saveData();
+            pl.sendMessage(RPGCraft.MM("&a" + name + " set to " + value + "."));
+          } catch (NumberFormatException e) {
+            pl.sendMessage(RPGCraft.MM("&cInvalid number. Enter a whole number of at least " + minimum + "."));
+          }
+        });
+      }));
+  }
+
+  private static void addDoubleSetting(GUI gui, Player player, YamlConfiguration config, String path,
+                                       int slot, Material material, String name, String prompt,
+                                       double current, double minimum) {
+    gui.setItem(slot, new GUIItem()
+      .material(material)
+      .name("&7" + name)
+      .lore("&7Current: &f" + current,
+        "",
+        "&eClick to change via chat")
+      .clickEvent(ctx -> {
+        player.closeInventory();
+        player.sendMessage(RPGCraft.MM(prompt));
+        ChatInputManager.waitForNextMessage(player, PERMISSION, (pl, msg) -> {
+          try {
+            double value = Double.parseDouble(RPGCraft.plaintext(msg).toString().trim());
+            if (!Double.isFinite(value) || value < minimum) throw new NumberFormatException();
+            yamlManager.getInstance().setEditing(true);
+            config.set(path, value);
+            yamlManager.getInstance().saveData();
+            pl.sendMessage(RPGCraft.MM("&a" + name + " set to " + value + "."));
+          } catch (NumberFormatException e) {
+            pl.sendMessage(RPGCraft.MM("&cInvalid number. Enter a number of at least " + minimum + "."));
+          }
+        });
+      }));
+  }
+
+  private static void addBooleanSetting(GUI gui, Player player, YamlConfiguration config, String path,
+                                        int slot, Material material, boolean defaultValue, String name,
+                                        Runnable reopen) {
+    boolean current = config.getBoolean(path, defaultValue);
+    gui.setItem(slot, new GUIItem()
+      .material(current ? material : Material.GRAY_DYE)
+      .name("&7" + name)
+      .lore("&7Current: " + (current ? "&aEnabled" : "&cDisabled"),
+        "",
+        "&eClick to toggle")
+      .clickEvent(ctx -> {
+        yamlManager.getInstance().setEditing(true);
+        config.set(path, !current);
+        yamlManager.getInstance().saveData();
+        reopen.run();
+      }));
+  }
+
+  private static void addChoiceSetting(GUI gui, Player player, YamlConfiguration config, String path,
+                                       int slot, Material material, String name, String prompt,
+                                       String current, List<String> choices) {
+    gui.setItem(slot, new GUIItem()
+      .material(material)
+      .name("&7" + name)
+      .lore("&7Current: &f" + current,
+        "&7Options: &f" + String.join(", ", choices),
+        "",
+        "&eClick to change via chat")
+      .clickEvent(ctx -> {
+        player.closeInventory();
+        player.sendMessage(RPGCraft.MM(prompt + " Options: " + String.join(", ", choices)));
+        ChatInputManager.waitForNextMessage(player, PERMISSION, (pl, msg) -> {
+          String input = RPGCraft.plaintext(msg).toString().trim();
+          String value = choices.stream()
+            .filter(choice -> choice.equalsIgnoreCase(input))
+            .findFirst()
+            .orElse(null);
+          if (value == null) {
+            pl.sendMessage(RPGCraft.MM("&cInvalid option. Choose one of: " + String.join(", ", choices)));
+            return;
+          }
+          yamlManager.getInstance().setEditing(true);
+          config.set(path, value);
+          yamlManager.getInstance().saveData();
+          pl.sendMessage(RPGCraft.MM("&a" + name + " set to " + value + "."));
+        });
+      }));
+  }
+
+  private static void fillConfigGui(GUI gui, int size) {
+    for (int i = 0; i < size; i++) {
+      if (gui.getInventory().getItem(i) != null) continue;
+      gui.setItem(i, new GUIItem()
+        .material(Material.GRAY_STAINED_GLASS_PANE)
+        .name("&8."));
+    }
   }
 
   private static void sendConfigMessage(Player player, String key, String fallback, Object... replacements) {

@@ -13,10 +13,28 @@ import org.reflections.Reflections;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class CommandManager implements CommandExecutor, TabCompleter {
+  private final Set<Class<? extends CommandInterface>> tabCompleteClasses;
+  private final Map<String, Class<? extends CommandInterface>> commandClasses;
+
+  public CommandManager() {
+    Set<Class<? extends CommandInterface>> allClasses =
+      new Reflections("io.RPGCraft.FableCraft").getSubTypesOf(CommandInterface.class);
+    tabCompleteClasses = new Reflections("io.RPGCraft.FableCraft.commands")
+      .getSubTypesOf(CommandInterface.class);
+
+    Map<String, Class<? extends CommandInterface>> classesByName = new HashMap<>();
+    for (Class<? extends CommandInterface> clazz : allClasses) {
+      classesByName.putIfAbsent(makeCommandName(clazz.getName()), clazz);
+    }
+    commandClasses = Map.copyOf(classesByName);
+  }
+
   @Override
   public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
     if (!(sender instanceof Player p)) {
@@ -33,33 +51,14 @@ public class CommandManager implements CommandExecutor, TabCompleter {
     }
 
 
-    Reflections reflections = new Reflections("io.RPGCraft.FableCraft");
+    Class<? extends CommandInterface> commandClass = commandClasses.get(args[0]);
+    if (commandClass == null) {
+      return true;
+    }
 
-    Set<Class<? extends CommandInterface>> classes = reflections.getSubTypesOf(CommandInterface.class);
-
-    for (Class<? extends CommandInterface> clazz : classes) {
-      try {
-        CommandInterface instance = clazz.getDeclaredConstructor().newInstance();
-        if (!instance.isEnabled()) continue;
-
-        String commandToExecute = args[0];
-        String[] newArgs = new String[args.length-1];
-        int j = 0;
-        for (String arg : args) {
-          if (!arg.equals(args[0])) {
-            newArgs[j] = arg;
-            j++;
-          }
-        }
-        if (makeCommandName(instance.getClass().getName()).equals(commandToExecute)) {
-          instance.onCommand(sender, command, label, newArgs);
-        }
-
-      } catch (InstantiationException | IllegalAccessException | InvocationTargetException |
-               NoSuchMethodException e) {
-        throw new RuntimeException(e);
-      }
-
+    CommandInterface instance = createInstance(commandClass);
+    if (instance.isEnabled()) {
+      instance.onCommand(sender, command, label, Arrays.copyOfRange(args, 1, args.length));
     }
     return true;
   }
@@ -68,53 +67,34 @@ public class CommandManager implements CommandExecutor, TabCompleter {
   public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
     if (args.length == 1){
       List<String> commands = new ArrayList<>(List.of());
-      Reflections reflections = new Reflections("io.RPGCraft.FableCraft.commands");
-
-      Set<Class<? extends CommandInterface>> classes = reflections.getSubTypesOf(CommandInterface.class);
-
-      for (Class<? extends CommandInterface> clazz : classes) {
-        try{
-          CommandInterface instance = clazz.getDeclaredConstructor().newInstance();
-          if (instance.isEnabled()) {
-            commands.add(makeCommandName(instance.getClass().getName()));
-          }
-        } catch (InstantiationException | NoSuchMethodException | InvocationTargetException |
-                 IllegalAccessException e) {
-          throw new RuntimeException(e);
+      for (Class<? extends CommandInterface> clazz : tabCompleteClasses) {
+        CommandInterface instance = createInstance(clazz);
+        if (instance.isEnabled()) {
+          commands.add(makeCommandName(clazz.getName()));
         }
       }
       return commands;
     } else {
-      Reflections reflections = new Reflections("io.RPGCraft.FableCraft.commands");
+      Class<? extends CommandInterface> commandClass = commandClasses.get(args[0]);
+      if (commandClass == null) {
+        return List.of();
+      }
 
-      Set<Class<? extends CommandInterface>> classes = reflections.getSubTypesOf(CommandInterface.class);
-
-      for (Class<? extends CommandInterface> clazz : classes) {
-        try {
-          CommandInterface instance = clazz.getDeclaredConstructor().newInstance();
-          if (!instance.isEnabled()) continue;
-
-          String commandToExecute = args[0];
-          String[] newArgs = new String[args.length-1];
-          int j = 0;
-          for (String arg : args) {
-            if (!arg.equals(args[0])) {
-              newArgs[j] = arg;
-              j++;
-            }
-          }
-          if (makeCommandName(instance.getClass().getName()).equals(commandToExecute)) {
-            return instance.onTabComplete(sender, command, label, newArgs);
-          }
-
-        } catch (InstantiationException | IllegalAccessException | InvocationTargetException |
-                 NoSuchMethodException e) {
-          throw new RuntimeException(e);
-        }
-
+      CommandInterface instance = createInstance(commandClass);
+      if (instance.isEnabled()) {
+        return instance.onTabComplete(sender, command, label, Arrays.copyOfRange(args, 1, args.length));
       }
     }
     return List.of();
+  }
+
+  private CommandInterface createInstance(Class<? extends CommandInterface> clazz) {
+    try {
+      return clazz.getDeclaredConstructor().newInstance();
+    } catch (InstantiationException | IllegalAccessException | InvocationTargetException |
+             NoSuchMethodException e) {
+      throw new RuntimeException(e);
+    }
   }
 
   private String makeCommandName(String input){

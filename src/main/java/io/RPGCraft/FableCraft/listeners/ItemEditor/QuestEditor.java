@@ -33,7 +33,6 @@ import static io.RPGCraft.FableCraft.RPGCraft.*;
  *         order: ...
  *         min-level: ...
  *         steps:
- *           amount: ...
  *           1:
  *             type: kill/get/talkToNPC
  *             ...
@@ -81,9 +80,10 @@ public class QuestEditor {
 
         String fullPath = npc + ".quest." + qId;
         String name = questsFile.getString(fullPath + ".name", qId);
-        int steps = questsFile.getInt(fullPath + ".steps.amount", 0);
+        int steps = questManager.getTotalSteps(qId);
         int minLevel = questsFile.getInt(fullPath + ".min-level", 0);
         int order = questsFile.getInt(fullPath + ".order", 0);
+        boolean asksBeforeStart = questManager.shouldAskBeforeStart(qId);
 
         List<String> lore = new ArrayList<>();
         lore.add("&7ID: &f" + qId);
@@ -91,6 +91,7 @@ public class QuestEditor {
         lore.add("&7Steps: &f" + steps);
         if (minLevel > 0) lore.add("&7Min Level: &f" + minLevel);
         if (order > 0) lore.add("&7Order: &f" + order);
+        lore.add("&7Start Confirmation: " + (asksBeforeStart ? "&aEnabled" : "&cDisabled"));
         lore.add("");
         lore.add("&eLeft-click to edit");
         lore.add("&cRight-click to delete");
@@ -163,9 +164,10 @@ public class QuestEditor {
     GUI gui = new GUI("&eEdit: " + name, GUI.Rows.SIX).requirePermission("rpgcraft.questEdit");
 
     // Preview
-    int steps = file.getInt(base + ".steps.amount", 0);
+    int steps = questManager.getTotalSteps(qId);
     int minLevel = file.getInt(base + ".min-level", 0);
     int order = file.getInt(base + ".order", 0);
+    boolean asksBeforeStart = questManager.shouldAskBeforeStart(qId);
 
     List<String> previewLore = new ArrayList<>();
     previewLore.add("&7NPC: &f" + npc);
@@ -173,6 +175,7 @@ public class QuestEditor {
     previewLore.add("&7Steps: &f" + steps);
     if (minLevel > 0) previewLore.add("&7Min Level: &f" + minLevel);
     if (order > 0) previewLore.add("&7Order: &f" + order);
+    previewLore.add("&7Start Confirmation: " + (asksBeforeStart ? "&aEnabled" : "&cDisabled"));
 
     gui.setItem(4, new GUIItem(Material.WRITABLE_BOOK)
       .name(name)
@@ -209,17 +212,10 @@ public class QuestEditor {
           }
         })));
 
-    gui.setItem(13, button("&eSteps Amount", Material.KNOWLEDGE_BOOK, "Total number of steps.",
-      player -> startInput(player, "input.stepsAmountPrompt", "Enter the total number of steps (1-20):", npc, qId, "steps.amount",
-        (pl, n, q, in) -> {
-          try {
-            int val = parseInt(plaintext(in).trim(), 0);
-            val = Math.max(1, Math.min(20, val));
-            setAndReopen(pl, n, q, "steps.amount", val, "Steps amount");
-          } catch (NumberFormatException e) {
-            sendQuestEditorMessage(pl, "invalidNumber", "&cInvalid number!");
-          }
-        })));
+    gui.setItem(14, button("&eStart Confirmation", Material.OAK_SIGN,
+      "Currently: " + (asksBeforeStart ? "&aAsk before starting" : "&cStart immediately") + ". Click to toggle.",
+      player -> setAndReopen(player, npc, qId, "ask-before-start",
+        !questManager.shouldAskBeforeStart(qId), "Start confirmation")));
 
     // Row 2: Step editing
     gui.setItem(18, button("&aEdit Step 1", Material.PAPER, "Edit step 1 properties.",
@@ -271,10 +267,10 @@ public class QuestEditor {
     if (file == null) return;
 
     String base = npc + ".quest." + qId;
-    int totalSteps = file.getInt(base + ".steps.amount", 0);
+    int totalSteps = questManager.getTotalSteps(qId);
 
     if (step < 1 || step > totalSteps) {
-      sendQuestEditorMessage(p, "stepNotFound", "&cStep %step% does not exist. Steps amount: %amount%",
+      sendQuestEditorMessage(p, "stepNotFound", "&cStep %step% does not exist. Total steps: %amount%",
         "step", step, "amount", totalSteps);
       return;
     }
@@ -412,7 +408,6 @@ public class QuestEditor {
         yamlManager.getInstance().setEditing(true);
         String base = npc + ".quest." + qId;
         file.set(base + ".name", "&f" + qId);
-        file.set(base + ".steps.amount", 1);
         file.set(base + ".steps.1.type", "talkToNPC");
         file.set(base + ".steps.1.NPCName", npc);
         file.set(base + ".steps.1.actions.talk", List.of("&e[" + npc + "] &fWelcome!"));

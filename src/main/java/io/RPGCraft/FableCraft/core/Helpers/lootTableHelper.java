@@ -154,15 +154,22 @@ public class lootTableHelper implements Listener, CommandInterface{
 
     public static List<ItemStack> getLootTable(String lootTable){
         List<ItemStack> items = new java.util.ArrayList<>(List.of());
-        int maxItems = (int)yamlGetter.getPathInDB("lootTables", lootTable + ".maxItems");
-        int minItems = (int) yamlGetter.getPathInDB("lootTables", lootTable + ".minItems");
-        
+        int minItems = getLootTableLimit(lootTable, "minItems", 1);
+        int maxItems = getLootTableLimit(lootTable, "maxItems", minItems);
+        if (minItems < 0 || maxItems < minItems) {
+            Bukkit.getLogger().warning("Invalid minItems/maxItems in loot table '" + lootTable + "'.");
+            return items;
+        }
+
         int itemCount = new Random().nextInt(maxItems - minItems + 1) + minItems;
 
-        List<String> itemList = (List<String>) yamlGetter.getPathInDB("lootTables", lootTable + ".items");
+        Object configuredItems = yamlGetter.getPathInDB("lootTables", lootTable + ".items");
+        if (!(configuredItems instanceof List<?> itemList)) return items;
 
-        for (String s : itemList){
+        for (Object entry : itemList){
+            if (!(entry instanceof String s)) continue;
             String[] values = s.split(":");
+            if (values.length < 4) continue;
             if (Material.getMaterial(values[0]) != null){ //if it is  a normal item
                 for (int i = 0; i < Integer.parseInt(values[3]); i++) { //always chooses the max number?
                   items.add(ItemStack.of(Material.getMaterial(values[0])));
@@ -185,5 +192,18 @@ public class lootTableHelper implements Listener, CommandInterface{
             }
         }
         return finalItems;
+    }
+
+    private static int getLootTableLimit(String lootTable, String limit, int fallback) {
+        Object value = yamlGetter.getPathInDB("lootTables", lootTable + "." + limit);
+        if (value instanceof Number number) return number.intValue();
+        if (value instanceof String string) {
+            try {
+                return Integer.parseInt(string);
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
     }
 }

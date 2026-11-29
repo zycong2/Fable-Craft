@@ -224,8 +224,9 @@ public class yamlManager {
         setEditing(false);
         Bukkit.getLogger().info("");
 
-        // Refresh message defaults on every startup so existing messages.yml files
+        // Refresh config and message defaults on every startup so existing files
         // receive new keys without replacing values customized by server owners.
+        if (!setDefaults("config")) return false;
         if (!setDefaults("messages")) return false;
 
         return true;
@@ -719,7 +720,7 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.questEditor.fileNotFound", "&cQuests file not found!");
               getFileConfig("messages").addDefault("messages.questEditor.notFound", "&cQuest not found!");
               getFileConfig("messages").addDefault("messages.questEditor.invalidNumber", "&cInvalid number!");
-              getFileConfig("messages").addDefault("messages.questEditor.stepNotFound", "&cStep %step% does not exist. Steps amount: %amount%");
+              getFileConfig("messages").addDefault("messages.questEditor.stepNotFound", "&cStep %step% does not exist. Total steps: %amount%");
               getFileConfig("messages").addDefault("messages.questEditor.invalidStepType", "&cUse 'kill', 'get', or 'talkToNPC'!");
               getFileConfig("messages").addDefault("messages.questEditor.create.npcPrompt", "&7Enter the NPC name that will offer this quest (no dots):");
               getFileConfig("messages").addDefault("messages.questEditor.create.invalidNpc", "&cInvalid NPC name. Use only letters, numbers, '_' and '-'.");
@@ -755,7 +756,6 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.questEditor.input.npcPrompt", "&7Enter the NPC name (no dots):");
               getFileConfig("messages").addDefault("messages.questEditor.input.orderPrompt", "&7Enter the order number (0 = file order):");
               getFileConfig("messages").addDefault("messages.questEditor.input.minLevelPrompt", "&7Enter the minimum level (0 = no requirement):");
-              getFileConfig("messages").addDefault("messages.questEditor.input.stepsAmountPrompt", "&7Enter the total number of steps (1-20):");
               getFileConfig("messages").addDefault("messages.questEditor.input.questLocationPrompt", "&7Enter location: world x y z");
               getFileConfig("messages").addDefault("messages.questEditor.input.stepTypePrompt", "&7Enter step type: kill, get, or talkToNPC:");
               getFileConfig("messages").addDefault("messages.questEditor.input.valuePrompt", "&7Enter the required value (amount):");
@@ -936,6 +936,7 @@ public class yamlManager {
               // ======================================================================
               // QUESTS
               // ======================================================================
+              cfg.addDefault("quests.npc.ask-before-start", false);
               cfg.addDefault("quests.npc.talk.delay", 40);
 
               // ======================================================================
@@ -1272,7 +1273,7 @@ public class yamlManager {
               //   name            display name (free text)
               //   order           optional, lower numbers are handed out first
               //   min-level       optional, minimum player level to start this quest
-              //   steps.amount    how many steps the quest has (steps are numbered 1.amount)
+              //   steps           numbered entries are detected automatically (1, 2, 3, ...)
               //   reward/rewards  either a loot table name (String) or a list of "ID:amount"
               //                   ("money:100", "DIAMOND:5", "myCustomItem:2"). Both keys work.
               //
@@ -1300,7 +1301,6 @@ public class yamlManager {
               cfg.addDefault(q1 + "name", "Kill 10 spiders");
               cfg.addDefault(q1 + "order", 1);
               cfg.addDefault(q1 + "min-level", 1);
-              cfg.addDefault(q1 + "steps.amount", 3);
               // Quest-level default location — steps without their own location inherit this one
               cfg.addDefault(q1 + "location.world", "world");
               cfg.addDefault(q1 + "location.x", 0);
@@ -1349,7 +1349,6 @@ public class yamlManager {
               cfg.addDefault(q2 + "name", "Bandit trouble");
               cfg.addDefault(q2 + "order", 2);
               cfg.addDefault(q2 + "min-level", 3);
-              cfg.addDefault(q2 + "steps.amount", 4);
               // Quest-level default location — steps 1, 3 (no location) inherit these coords
               cfg.addDefault(q2 + "location.world", "world");
               cfg.addDefault(q2 + "location.x", 100);
@@ -1397,7 +1396,6 @@ public class yamlManager {
               String q3 = "Mary.quest.quest3.";
               cfg.addDefault(q3 + "name", "Zombie trouble");
               cfg.addDefault(q3 + "min-level", 5);
-              cfg.addDefault(q3 + "steps.amount", 3);
               // Quest-level default location
               cfg.addDefault(q3 + "location.world", "world");
               cfg.addDefault(q3 + "location.x", 20);

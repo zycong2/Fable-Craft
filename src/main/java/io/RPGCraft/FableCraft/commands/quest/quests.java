@@ -41,6 +41,15 @@ public class quests implements CommandInterface, Listener {
       return true;
     }
 
+    if (args[0].equalsIgnoreCase("accept") || args[0].equalsIgnoreCase("deny")) {
+      if (args.length < 2) {
+        p.sendMessage(yamlGetter.getMessage("messages.error.noValidArgument", null, true));
+        return true;
+      }
+      respondToQuestOffer(p, args[0], args[1]);
+      return true;
+    }
+
     switch (args[0]) {
       case "gui" -> {
         if (p.hasPermission("rpgcraft.quests")) {
@@ -157,7 +166,7 @@ public class quests implements CommandInterface, Listener {
       if (name == null) name = questId;
 
       int step = getStep(p, questId);
-      int total = toInt(questOption(questId, "steps.amount"), 0);
+      int total = questManager.getTotalSteps(questId);
       int progress = toInt(getPlayerPDC(questId + ".progress", p), 0);
       int required = toInt(stepOption(questId, step, "value"), 0);
       boolean selected = questId.equals(selectedQuest);
