@@ -5,7 +5,6 @@ import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.TooltipDisplay;
-import lombok.Getter;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
@@ -58,14 +57,20 @@ public class Levels {
     MINING("Mining", "skill.mining"),
     FORAGING("Foraging", "skill.foraging");
 
-    @Getter
     private String name;
-    @Getter
     private String skill_path;
 
     Skills(String name, String skill_path){
       this.name = name;
       this.skill_path = skill_path;
+    }
+
+    public String getName() {
+      return name;
+    }
+
+    public String getSkill_path() {
+      return skill_path;
     }
   }
 

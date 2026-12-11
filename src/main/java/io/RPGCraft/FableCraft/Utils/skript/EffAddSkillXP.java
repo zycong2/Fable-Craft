@@ -1,6 +1,5 @@
 package io.RPGCraft.FableCraft.Utils.skript;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser;
@@ -15,13 +14,6 @@ import org.bukkit.event.Event;
  */
 public class EffAddSkillXP extends Effect {
 
-  static {
-    Skript.registerEffect(
-      EffAddSkillXP.class,
-      "add %number% to (player's|the player's) skill XP %string%"
-    );
-  }
-
   private Expression<Number> amount;
   private Expression<Player> player;
   private Expression<String> skillName;
@@ -35,6 +27,7 @@ public class EffAddSkillXP extends Effect {
     SkillProgression.addXP(p, skill, amt.doubleValue());
   }
 
+  @SuppressWarnings("unchecked")
   @Override
   public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, SkriptParser.ParseResult parseResult) {
     if (expressions.length > 0) {

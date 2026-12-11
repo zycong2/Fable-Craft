@@ -1,5 +1,6 @@
 package io.RPGCraft.FableCraft.Utils.GUI;
 
+import io.RPGCraft.FableCraft.Utils.NumberUtils;
 import io.papermc.paper.datacomponent.DataComponentType;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.CustomModelData;
@@ -78,6 +79,7 @@ public class GUIItem {
         return item;
     }
 
+  @SuppressWarnings("unchecked")
   public <T> void applyComponent(ItemStack item, DataComponentType.Valued<?> type, T value) {
     item.setData((DataComponentType.Valued<T>) type, value);
   }
@@ -97,7 +99,7 @@ public class GUIItem {
     return data(DataComponentTypes.CUSTOM_NAME);
   }
   public GUIItem name(String name) {
-    data(DataComponentTypes.CUSTOM_NAME, MM(name));
+    data(DataComponentTypes.CUSTOM_NAME, MM(NumberUtils.formatNumbersInText(name)));
     return this;
   }
   public GUIItem name(Component name) {
@@ -121,12 +123,12 @@ public class GUIItem {
       return this;
   }
   public GUIItem lore(List<String> lore) {
-    ItemLore l = ItemLore.lore().lines(MM(lore)).build();
+    ItemLore l = ItemLore.lore().lines(MM(lore.stream().map(NumberUtils::formatNumbersInText).toList())).build();
     data(DataComponentTypes.LORE, l);
     return this;
   }
   public GUIItem lore(String... lore) {
-    ItemLore l = ItemLore.lore().lines(MM(Arrays.stream(lore).toList())).build();
+    ItemLore l = ItemLore.lore().lines(MM(Arrays.stream(lore).map(NumberUtils::formatNumbersInText).toList())).build();
     data(DataComponentTypes.LORE, l);
     return this;
   }
@@ -250,6 +252,7 @@ public class GUIItem {
    *
    * @param data the valued DataComponentType for the data
    */
+  @SuppressWarnings("unchecked")
   public <T> T data(DataComponentType.Valued data) {return (T) this.data.get(data);}
 
   /**

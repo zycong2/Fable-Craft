@@ -4,6 +4,7 @@ import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.Utils.ChatInputManager;
 import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
+import io.RPGCraft.FableCraft.Utils.NumberUtils;
 import io.RPGCraft.FableCraft.Utils.GUI.SkillMenu;
 import io.RPGCraft.FableCraft.commands.quest.quests;
 import io.RPGCraft.FableCraft.core.PlayerLevel.PlayerLevel;
@@ -25,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 import static io.RPGCraft.FableCraft.RPGCraft.*;
 import static io.RPGCraft.FableCraft.Utils.GUI.GUIItem.ItemStackToGUIItem;
@@ -62,10 +64,7 @@ public class MainGUI implements Listener {
       formattedSkills[2] = Colorize("&7Progress: &aMAX LEVEL");
       formattedSkills[3] = Colorize("&7XP: &aMAX LEVEL");
     } else {
-      int progress = (int) Math.round(
-        PlayerLevel.getProgress(event.getPlayer()) * 100
-      );
-      formattedSkills[2] = Colorize("&7Progress: &e" + progress + "%");
+      formattedSkills[2] = Colorize("&7Progress: &e" + NumberUtils.formatDecimal(PlayerLevel.getProgress(event.getPlayer()) * 100) + "%");
       formattedSkills[3] = Colorize(
         "&7XP: &e" + formatXP(PlayerLevel.getXP(event.getPlayer()))
           + "&7/&e" + formatXP(requiredXP)
@@ -74,7 +73,7 @@ public class MainGUI implements Listener {
     for (int i = 0; i < skills.size(); i++) {
       String stat = skills.get(i);
       String statLine = String.valueOf(yamlGetter.getConfig("stats." + stat + ".char", event.getPlayer(), true));
-      formattedSkills[i + 4] = Colorize(statLine + " " + getPlayerPDC(stat, event.getPlayer()) + " " + stat);
+      formattedSkills[i + 4] = Colorize(statLine + " " + NumberUtils.formatForDisplay(getPlayerPDC(stat, event.getPlayer())) + " " + stat);
     }
 
     menu.setItem(4, RPGCraft.createGuiHead(event.getPlayer(), "&eProfile", formattedSkills));
@@ -238,9 +237,7 @@ public class MainGUI implements Listener {
   }
 
   private static String formatXP(double xp) {
-    return xp == Math.rint(xp)
-      ? String.valueOf((long) xp)
-      : String.format("%.1f", xp);
+    return NumberUtils.formatDecimal(xp);
   }
 
   // ------------------------------------------------------------------
@@ -372,7 +369,20 @@ public class MainGUI implements Listener {
     for (String key : yaml.getKeys(false)) {
       if (yaml.contains(key + ".ItemID")) names.add(key);
     }
-    return names;
+    return sortItemNamesByGroup(yaml, names);
+  }
+
+  static List<String> sortItemNamesByGroup(YamlConfiguration yaml, List<String> names) {
+    return names.stream()
+      .sorted(Comparator
+        .comparing((String name) -> {
+          String group = yaml.getString(name + ".group");
+          return group == null || group.isBlank()
+            ? "\uffff"
+            : group.trim().toLowerCase(Locale.ROOT);
+        })
+        .thenComparing(String::compareToIgnoreCase))
+      .toList();
   }
 
   private static String loadItemId(File file, String itemName) {

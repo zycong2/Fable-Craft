@@ -19,7 +19,6 @@
     <paperAPI.version>26.2.build.135-stable</paperAPI.version>
 
     <!-- Libraries -->
-    <classGraph.version>4.8.184</classGraph.version>
     <vaultAPI.version>1.7</vaultAPI.version>
     <luckPerms.version>5.4</luckPerms.version>
     <citizens.version>2.0.35-SNAPSHOT</citizens.version>
@@ -27,9 +26,6 @@
     <placeholderAPI.version>2.12.3</placeholderAPI.version>
     <betterHud.version>2.2.0-SNAPSHOT-449</betterHud.version>
     <betterHudApi.version>2.0.0</betterHudApi.version>
-    <lombok.version>1.18.42</lombok.version>
-    <manifold.version>2025.1.31</manifold.version>
-
     <!-- Build -->
     <maven.compiler.version>3.13.0</maven.compiler.version>
     <maven.shade.version>3.6.2</maven.shade.version>
@@ -95,23 +91,7 @@
       <scope>provided</scope>
     </dependency>
 
-    <!-- NMS -->
-    <dependency>
-      <groupId>org.paper</groupId>
-      <artifactId>paper</artifactId>
-      <version>26.2</version>
-      <scope>system</scope>
-      <systemPath>${project.basedir}/paper-26.2.jar</systemPath>
-    </dependency>
-
-    <!-- ClassGraph for scanning plugin -->
-    <dependency>
-      <groupId>io.github.classgraph</groupId>
-      <artifactId>classgraph</artifactId>
-      <version>${classGraph.version}</version>
-    </dependency>
-
-    <!-- ClassGraph (runtime shaded) -->
+    <!-- Reflections for command discovery -->
     <dependency>
       <groupId>org.reflections</groupId>
       <artifactId>reflections</artifactId>
@@ -173,33 +153,6 @@
       <scope>provided</scope>
     </dependency>
 
-    <!-- Lombok -->
-    <dependency>
-      <groupId>org.projectlombok</groupId>
-      <artifactId>lombok</artifactId>
-      <version>${lombok.version}</version>
-      <scope>provided</scope>
-    </dependency>
-
-    <!-- Manifold Runtime Engine Core -->
-    <dependency>
-      <groupId>systems.manifold</groupId>
-      <artifactId>manifold-rt</artifactId>
-      <version>${manifold.version}</version>
-    </dependency>
-
-    <!-- Manifold Extensions -->
-    <dependency>
-      <groupId>systems.manifold</groupId>
-      <artifactId>manifold-ext-rt</artifactId>
-      <version>${manifold.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>systems.manifold</groupId>
-      <artifactId>manifold-params-rt</artifactId>
-      <version>${manifold.version}</version>
-    </dependency>
-
     <dependency>
       <groupId>com.github.SkriptLang</groupId>
       <artifactId>Skript</artifactId>
@@ -245,8 +198,8 @@
               <minimizeJar>false</minimizeJar>
               <createDependencyReducedPom>false</createDependencyReducedPom>
               <!--
-                Changed to false: Ensures your main output file is the fully
-                shaded fat-JAR containing Manifold, rather than a separate file.
+                Changed to false: Ensures the main output file is the shaded
+                plugin JAR, rather than a separate attached artifact.
               -->
               <shadedArtifactAttached>false</shadedArtifactAttached>
               <filters>
@@ -256,19 +209,19 @@
                     <exclude>META-INF/*.SF</exclude>
                     <exclude>META-INF/*.DSA</exclude>
                     <exclude>META-INF/*.RSA</exclude>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>META-INF/versions/*/module-info.class</exclude>
                   </excludes>
                 </filter>
               </filters>
               <relocations>
-                <!-- Removed Manifold relocation to prevent dynamic string mismatch -->
                 <relocation>
                   <pattern>org.reflections</pattern>
                   <shadedPattern>io.rpgcraft.fablecraft.libs.reflections</shadedPattern>
                 </relocation>
               </relocations>
               <finalName>${project.name}-${project.version}</finalName>
-              <!-- FOR THE LOVE OF GOD THIS IS THE PLUGIN FOLDER -->
-              <outputDirectory>/home/luc/Test-Servers/26.2/plugins</outputDirectory>
+              <outputDirectory>${project.build.directory}</outputDirectory>
             </configuration>
           </execution>
         </executions>
@@ -280,31 +233,8 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <version>${maven.compiler.version}</version>
         <configuration>
-          <source>25</source>
-          <target>25</target>
+          <release>${java.version}</release>
           <encoding>UTF-8</encoding>
-          <compilerArgs>
-            <!-- Configure manifold plugin-->
-            <arg>-Xplugin:Manifold</arg>
-          </compilerArgs>
-          <!-- Add the processor path for the plugin -->
-          <annotationProcessorPaths>
-            <path>
-              <groupId>systems.manifold</groupId>
-              <artifactId>manifold-ext</artifactId>
-              <version>${manifold.version}</version>
-            </path>
-            <path>
-              <groupId>systems.manifold</groupId>
-              <artifactId>manifold-params</artifactId>
-              <version>${manifold.version}</version>
-            </path>
-            <path>
-              <groupId>org.projectlombok</groupId>
-              <artifactId>lombok</artifactId>
-              <version>${lombok.version}</version>
-            </path>
-          </annotationProcessorPaths>
         </configuration>
       </plugin>
 

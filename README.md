@@ -10,13 +10,14 @@
 
 ## Dependencies
 
-| Plugin | Required | Purpose |
-|--------|----------|---------|
+| Plugin | Status | Purpose |
+|--------|--------|---------|
 | **Skript** | Optional | Skript integration events, expressions, and effects |
-| **Citizens** | ✅ | NPC system (quests, shops, bank) |
-| **Vault** | ✅ | Economy bridge |
-| **LuckPerms** | ✅ | Permissions |
+| **Citizens** | Optional | NPC-based features, including quests, shops, and banking |
+| **Vault** | Optional | Economy bridge |
+| **LuckPerms** | Optional | Rank-prefix placeholder integration |
 | **PlaceholderAPI** | Optional | Chat and sidebar placeholders (`%rpgcraft_defense%`, `%rpgcraft_mana%`, etc.) |
+| **BetterHud** | Optional | BetterHud integration for Citizens NPC skin/head displays |
 
 ---
 
@@ -40,6 +41,7 @@
 - 🛡️ **Block Safety** — Auto-restore broken/placed blocks after a configurable delay
 - 💬 **Chat Commands** — `/message`, `/broadcast`, `/discord`
 - 📋 **Sidebar & Actionbar** — Dynamic scoreboard and actionbar displays
+- 🖼️ **BetterHud Integration** — Use Citizens NPC skins in BetterHud entity-health popups
 - 🔌 **Skript Support** — Custom events, expressions, and effects
 - 🎨 **Color Support** — Hex colors, MiniMessage tags, and `&` color codes
 - 🔮 **Custom Enchantments** — Unique enchantments beyond vanilla (Life Steal, Haste, Thorns of Fate, Soul Fire)
@@ -101,6 +103,8 @@ Create fully customized items with a GUI editor or via YAML configuration.
 | `lore` | Lore lines (supports MiniMessage, hex, and legacy `&` color codes) |
 | `CustomModelData` | Custom model data for resource packs |
 | `enchantments` | List of `[enchantment]:[level]` (e.g. `sharpness:5`) |
+| `customEnchantments` | List of custom enchantment IDs and levels (e.g. `withering_edge:1`); IDs must exist in the `enchantments/` database|
+| `enchantmentGlintOverride` | Optional `true`/`false` override for the enchantment glow; use `false` to hide the glow while keeping the enchantments|
 | `AttackDamage` | Bonus attack damage |
 | `Health` | Bonus health |
 | `Defense` | Bonus defense |
@@ -115,12 +119,27 @@ Create fully customized items with a GUI editor or via YAML configuration.
 | `Tile` | Book title (books only) |
 | `Author` | Book author (books only) |
 
+Custom enchantments can be assigned directly to an item, independently of enchanting-table compatibility:
+
+```yaml
+enchantedSword:
+  itemType: DIAMOND_SWORD
+  ItemID: enchanted_sword
+  customEnchantments:
+    - withering_edge:1
+  enchantmentGlintOverride: false
+```
+
+The item editor has separate controls for **Custom Enchantments** and **Enchantment Glint**. Set a custom enchantment by ID and level; level `0` removes it. Set the glint override to `false` to keep the custom enchantment and its lore while suppressing the visual enchantment shine, or use `remove` to restore Minecraft's default glint behavior.
+
 MiniMessage formatting is supported anywhere item names, lore, book pages, GUI titles/items, or configured messages are displayed. For example, use `<gradient:#ff0000:#ffaa00>Legendary Blade</gradient>` in an item's `name` or a lore line; existing `&` color codes continue to work.
 
 **Recipes:**
 
-- **Shaped:** Define a `shape` (3 strings of 3 characters) and `ingredients` (`[letter]:[material]`)
-- **Shapeless:** Define `ingredients` as a list of `[material]:[amount]`
+- **Shaped:** Define a `shape` (1–3 strings of 1–3 characters) and `ingredients` (`[letter]:[material-or-custom-item]`)
+- **Shapeless:** Define `ingredients` as a list of `[material-or-custom-item]:[amount]`
+
+Recipe ingredients can be vanilla materials or custom items referenced by their `ItemID` (or their `itemDB` YAML key). Custom ingredients match the custom item, not any vanilla item with the same base material. For example, use `CORE:arcane_core` in a shaped recipe or `arcane_core:2` in a shapeless recipe to require two of the custom item whose `ItemID` is `arcane_core`.
 
 Both recipe types support an optional `permission` key to restrict crafting.
 
@@ -313,6 +332,14 @@ The number of steps is detected automatically from the numbered entries under `s
 
 The default behavior is controlled by `quests.npc.ask-before-start` in `config.yml` (default: `false`). A quest's optional `ask-before-start` value overrides that default; if it is omitted, the config default is used. When enabled, talking to an NPC shows clickable **Accept** and **Deny** chat options, and the quest and its opening dialogue start only after acceptance. The setting can also be toggled in `/rpgcraft editor quests`.
 
+**Quest waypoint display:** Set `quests.waypoints.mode` in `config.yml` to choose where the selected active quest's current step location is shown. `locator_bar` (default) sends a private waypoint to the Minecraft Locator Bar for compatible clients (Minecraft 1.21.6+), and suppresses player markers there while this mode is active; players remain visible in-world, and their previous locator range is restored when this mode is turned off. `betterhud` sends the location to BetterHud's compass markers and requires BetterHud with a compass HUD configured; `disabled` does not publish quest coordinates. If BetterHud is not installed, the `betterhud` mode displays no quest marker.
+
+```yaml
+quests:
+  waypoints:
+    mode: locator_bar # locator_bar, betterhud, or disabled
+```
+
 ```yaml
 quests:
   npc:
@@ -326,6 +353,31 @@ quests:
       myQuest:
         name: "&6A New Quest"
         ask-before-start: true
+        steps:
+          1:
+            type: kill
+            entity: ZOMBIE
+            value: 10
+```
+
+**Quest Prerequisites:**
+
+Set the optional `requires-quest` field to another quest's ID to require players to complete it first. Quest IDs must be unique across all NPCs. This requirement applies to NPC quest offers and auto-start triggers; an auto-start waits until the prerequisite is completed. Omit the field for quests with no prerequisite. In `/rpgcraft editor quests`, configure this with the **Previous Quest** option or enter `none` to remove it.
+
+```yaml
+quests:
+  John:
+    quest:
+      introduction:
+        name: "&6A New Quest"
+        steps:
+          1:
+            type: kill
+            entity: ZOMBIE
+            value: 10
+      goblinHunt:
+        name: "&cGoblin Hunt"
+        requires-quest: introduction
         steps:
           1:
             type: kill
@@ -433,35 +485,50 @@ Players gain XP in skills through gameplay. Skills are configured in the `skills
 combat:
   name: "⚔️ Combat"
   max-level: 100
-  progression:
-    base-xp: 100
-    xp-per-level: 25
-    xp-multiplier: 1.0
-  xp-gains:
-    combat:
-      vanilla:
-        ZOMBIE: 10
-        SKELETON: 15
-      custom-mobs:
-          spider: 20
   rewards:
     5:
       AttackDamage: 1
     10:
       Health: 5
-  display:
-    bossbar:
-      enabled: true
-      title: "&a%skill% &7Lv. %level% &8| &f%xp%/%required% XP"
-      color: GREEN
-      duration-ticks: 80
-    levelup:
-      enabled: true
-      title: "&6LEVEL UP!"
-      subtitle: "&e%skill% &7is now level &a%level%"
-      sound:
-        enabled: true
-        type: ENTITY_PLAYER_LEVELUP
+
+progression:
+  base-xp: 100
+  xp-per-level: 25
+  xp-multiplier: 1.0
+
+display:
+  bossbar:
+    enabled: true
+    title: "&a%skill% &7Lv. %level% &8| &f%xp%/%required% XP"
+    color: GREEN
+    duration-ticks: 80
+  levelup:
+    enabled: true
+    title: "&6LEVEL UP!"
+    subtitle: "&e%skill% &7is now level &a%level%"
+
+xp-gains:
+  combat:
+    vanilla:
+      ZOMBIE: 10
+      SKELETON: 15
+    custom-mobs:
+      spider: 20
+```
+
+Combat XP is configured under the top-level `xp-gains.combat` path. Custom-mob keys must match the IDs in `mobDB/`; matching is case-insensitive. Citizens NPC XP is stored by Citizens' numeric NPC ID in `data.yml` and can be set for the nearest NPC within 10 blocks:
+
+```text
+/rpgcraft setPDC combatxp set <xp>
+/rpgcraft setPDC combatxp remove
+```
+
+The command edits the same YAML field shown below; you can also configure it manually:
+
+```yaml
+npc:
+  12:
+    combatXP: 25.0
 ```
 
 **Features:**
@@ -1027,8 +1094,11 @@ With `rpgcraft.enchantEdit` permission, the browser includes create, edit, and d
 - Edit display name, description, max level, icon, and type (normal/treasure)
 - Manage compatible items and conflicts via `#ADD`, `#REMOVE`, `#SET`, `#CLEAR`
 - Set per-level properties (e.g., `1 damage 5`)
+- Configure a potion/status effect to apply to hit targets per level (effect type, duration in ticks, amplifier, and chance); enter `<level> none` to clear it
 - Delete enchantments with confirmation
 - Reload enchantments from disk
+
+Use the **Potion Effect On Hit** editor option with `<level> <effect> <durationTicks> <amplifier> <chance>` (for example, `1 POISON 100 0 0.25`). Effect types accept names such as `POISON` or namespaced keys such as `minecraft:poison`; duration must be 1–72000 ticks, amplifier 0–255, and chance 0–1.
 
 **Enchantment Configuration:**
 ```yaml
@@ -1129,7 +1199,7 @@ Change plugin settings in-game through a GUI-based configuration editor. No need
 
 | Category | Settings |
 |----------|----------|
-| General | Plugin toggles, message settings |
+| General | Plugin toggles, message settings, Auto-Mod configuration |
 | Stats | Health, Mana, Defense, Attack Damage defaults |
 | Bank | Death tax enabled, percent, max loss |
 | Skills | Skill progression settings |
@@ -1143,6 +1213,8 @@ Change plugin settings in-game through a GUI-based configuration editor. No need
 - Reload configurations without restarting
 - Permission-gated access (`rpgcraft.config`)
 - Changes take effect immediately
+
+**Auto-Mod status:** The configuration GUI exposes a toggle and banned-word settings, but chat filtering is not currently connected to the chat handler, so these settings do not filter messages.
 
 **Items & Mobs Settings:**
 
@@ -1369,6 +1441,20 @@ Fable Craft supports multiple color formatting methods:
 
 ---
 
+### 🔌 Skript Integration
+
+When Skript is installed, RPGCraft registers these custom events, effects, and expressions:
+
+| Type | Available syntax |
+|------|------------------|
+| Events | `quest start`, `quest update`, `quest complete`, `achievement unlock`, `player level up`, `party join`, `party leave`, `money change`, `skill XP gain` |
+| Effects | Add/remove a player's coins; set a player's stat; add skill XP; give a custom item; spawn a custom mob at a location |
+| Expressions | A player's coins, level, stat, party, skill XP, and a custom item |
+
+Quest events expose the player and quest context; quest updates also expose a location. Achievement unlocks expose the achievement ID, and skill XP events expose the skill name.
+
+---
+
 ### 🎮 Main Menu (Nether Star)
 
 Right-click a Nether Star to open the player menu:
@@ -1431,18 +1517,6 @@ All editors require `rpgcraft.editor` plus the specific permission listed above.
 
 ---
 
-### 🤖 Standalone Fake-Player Test Plugin
-
-Fake-player testing is provided by the separate `fakeplayers-plugin` project, not by the RPGCraft plugin. It uses real localhost client connections to exercise RPGCraft's player-facing party features. Bots randomly issue party create, invite, accept, list, and leave actions from a hard-coded allowlist; they never run editor or administrative commands. See [`fakeplayers-plugin/README.md`](fakeplayers-plugin/README.md) for build and install instructions.
-
-```text
-/fakeplayers start <1-5>
-/fakeplayers status
-/fakeplayers stop
-```
-
-Requires `fakeplayers.control` (OP by default) and RPGCraft installed. For safety, bots only connect to `127.0.0.1`, and the command refuses to start unless this is a dedicated test server with `server-ip=127.0.0.1`, `online-mode=false`, and `enforce-secure-profile=false` in `server.properties`. Never expose an offline-mode server to the network; do not disable authentication on a production server.
-
 ### 🔧 Commands
 
 | Command | Aliases | Permission | Description |
@@ -1457,19 +1531,24 @@ Requires `fakeplayers.control` (OP by default) and RPGCraft installed. For safet
 | `/rpgcraft resetStats` | — | `rpgcraft.resetStats` | Reset player stats |
 | `/rpgcraft npc` | — | `rpgcraft.npc` | Manage NPCs (set type, skills) |
 | `/rpgcraft createnpc` | — | `rpgcraft.npc` | Create a new Citizens NPC |
+| `/rpgcraft setPDC set <type>` / `remove` / `skill ...` / `combatxp ...` | — | `rpgcraft.npc` | Set or clear a nearby Citizens NPC's type, skills, or combat XP |
+| `/rpgcraft betterhud` | — | `rpgcraft.npc` | Configure the nearest Citizens NPC's skin in its BetterHud entity-health popup (requires Citizens and BetterHud) |
 | `/rpgcraft quests gui` | — | `rpgcraft.quests` | Open quests GUI |
 | `/rpgcraft quests startNew <id>` | — | `rpgcraft.quests` | Start a quest |
 | `/rpgcraft quests disband <id>` | — | `rpgcraft.quests` | Disband an active quest |
 | `/rpgcraft editor loottable` | — | `rpgcraft.editor` + `rpgcraft.lootTable` | Create and manage chest loot tables |
-| `/rpgcraft party` | — | `rpgcraft.party` | Open the Party GUI |
-| `/rpgcraft party invite <player>` | — | `rpgcraft.party` | Invite a player to your party |
-| `/rpgcraft party accept` | — | `rpgcraft.party` | Accept a pending party invite |
+| `/rpgcraft party <create\|invite\|accept\|decline\|leave\|kick\|list\|disband\|gui>` | — | `rpgcraft.party` | Manage parties and invitations; running `/rpgcraft party` with no subcommand opens the Party GUI |
 | `/rpgcraft editor` | — | `rpgcraft.editor` | Show list of available editors |
 | `/rpgcraft editor <name>` | — | `rpgcraft.editor` + specific | Open a specific editor (see above) |
 | `/broadcast <msg>` | `/bc` | `rpgcraft.broadcast` | Broadcast a message to all players |
 | `/givemenu` | `/givem` | `rpgcraft.givemenu` | Give the RPG Menu Nether Star |
-| `/message <player> <msg>` | `/msg`, `/dm`, `/pm` | None | Send a private message |
+| `/resetStats <player>` | — | `rpgcraft.resetStats` | Reset a player's RPG stats |
+| `/setStat <stat> <value> [player]` | — | `rpgcraft.setStat` | Set an RPG stat for yourself or another player |
+| `/sendStatsMemory` | — | `rpgcraft.debug` | Display your current RPG stat values for debugging |
+| `/message <player> <msg>` | `/msg`, `/dm`, `/directmessage`, `/pm`, `/privatemessage` | None | Send a private message |
 | `/discord` | `/dc` | None | Show Discord invite link |
+
+**Examples:** `/setStat Health 100` sets your Health to 100; `/setStat Defense 25 Steve` sets Steve's Defense to 25. Stat names are case-insensitive and values must be non-negative. The optional player defaults to you, so console users must specify a player. This command requires `rpgcraft.setStat` (default: op).
 
 ---
 

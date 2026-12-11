@@ -101,12 +101,8 @@ public class buildingBreaking implements Listener {
 
   private void addBlockToPersistentStorage(Map<String, Object> blockData) {
     try {
-      List<Map<String, Object>> blocks = new ArrayList<>();
       Object existing = yamlManager.getInstance().getOption("data", "pendingBlocks");
-
-      if (existing instanceof List) {
-        blocks = (List<Map<String, Object>>) existing;
-      }
+      List<Map<String, Object>> blocks = asBlockDataList(existing);
 
       blocks.add(blockData);
 
@@ -117,14 +113,30 @@ public class buildingBreaking implements Listener {
     }
   }
 
+  private static List<Map<String, Object>> asBlockDataList(Object value) {
+    List<Map<String, Object>> blocks = new ArrayList<>();
+    if (!(value instanceof List<?> entries)) return blocks;
+
+    for (Object entry : entries) {
+      if (!(entry instanceof Map<?, ?> map)) continue;
+      Map<String, Object> blockData = new HashMap<>();
+      for (Map.Entry<?, ?> field : map.entrySet()) {
+        if (field.getKey() instanceof String key) {
+          blockData.put(key, field.getValue());
+        }
+      }
+      blocks.add(blockData);
+    }
+    return blocks;
+  }
+
 
   private static void removeBlockFromPersistentStorage(Location loc, String action) {
     try {
-      List<Map<String, Object>> blocks = new ArrayList<>();
       Object existing = yamlManager.getInstance().getOption("data", "pendingBlocks");
 
-      if (existing instanceof List) {
-        blocks = (List<Map<String, Object>>) existing;
+      if (existing instanceof List<?>) {
+        List<Map<String, Object>> blocks = asBlockDataList(existing);
 
         blocks.removeIf(data ->
           data.get("world").equals(loc.getWorld().getName()) &&
@@ -150,7 +162,7 @@ public class buildingBreaking implements Listener {
         return;
       }
 
-      List<Map<String, Object>> blocks = (List<Map<String, Object>>) existing;
+      List<Map<String, Object>> blocks = asBlockDataList(existing);
       long currentTime = System.currentTimeMillis();
 
       for (Map<String, Object> blockData : new ArrayList<>(blocks)) {

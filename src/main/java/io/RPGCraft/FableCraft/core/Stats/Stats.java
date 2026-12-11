@@ -77,13 +77,46 @@ public class Stats implements Listener {
       double applied = parse(getPlayerPDC(APPLIED_PREFIX + stat, p));
       if (Math.abs(applied - target) < 1e-9) continue;
 
-      setPlayerPDC(stat, p, String.valueOf(parse(current) - applied + target));
+      setPlayerPDC(stat, p, String.valueOf(reconcileStat(parse(current), applied, target)));
       setPlayerPDC(APPLIED_PREFIX + stat, p, String.valueOf(target));
       changed = true;
     }
 
     if (changed) {
       resetStats.checkCurrentStats(p);
+      syncHealthDisplay(p);
+    }
+  }
+
+  static double toVanillaHealth(double currentHealth, double maxHealth) {
+    if (!Double.isFinite(currentHealth) || !Double.isFinite(maxHealth) || maxHealth <= 0) return 0;
+    return Math.max(0, Math.min(20.0, 20.0 / maxHealth * currentHealth));
+  }
+
+  public static void syncHealthDisplay(Player p) {
+    String maxHealthValue = getPlayerPDC("Health", p);
+    if (maxHealthValue == null) return;
+
+    try {
+      var currentHealth = p.getMetadata("currentHealth");
+      if (currentHealth.isEmpty()) return;
+      double maxHealth = Double.parseDouble(maxHealthValue);
+      p.setHealth(toVanillaHealth(currentHealth.getFirst().asDouble(), maxHealth));
+    } catch (NumberFormatException ignored) {}
+  }
+
+  static double reconcileStat(double current, double applied, double target) {
+    return current - applied + target;
+  }
+
+  public static void removeAppliedGearBonuses(Player p) {
+    for (String stat : RPGCraft.itemStats) {
+      String current = getPlayerPDC(stat, p);
+      double applied = parse(getPlayerPDC(APPLIED_PREFIX + stat, p));
+      if (current != null) {
+        setPlayerPDC(stat, p, String.valueOf(reconcileStat(parse(current), applied, 0)));
+      }
+      setPlayerPDC(APPLIED_PREFIX + stat, p, "0");
     }
   }
 
@@ -185,8 +218,6 @@ public class Stats implements Listener {
 
     } else if (event instanceof EntityDamageByEntityEvent entityEvent //if player deals damage
       && entityEvent.getDamager() instanceof Player p) {
-
-      event.setDamage(damage + Double.parseDouble(getPlayerPDC("AttackDamage", p)));
 
       if (PDCHelper.getEntityPDC("type", event.getEntity()) != null) { //TODO
         event.getEntity().customName(MM(

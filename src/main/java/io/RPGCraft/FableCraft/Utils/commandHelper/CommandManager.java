@@ -19,17 +19,16 @@ import java.util.Map;
 import java.util.Set;
 
 public class CommandManager implements CommandExecutor, TabCompleter {
-  private final Set<Class<? extends CommandInterface>> tabCompleteClasses;
+  private static final String COMMAND_PACKAGE = "io.RPGCraft.FableCraft.commands";
+
   private final Map<String, Class<? extends CommandInterface>> commandClasses;
 
   public CommandManager() {
-    Set<Class<? extends CommandInterface>> allClasses =
-      new Reflections("io.RPGCraft.FableCraft").getSubTypesOf(CommandInterface.class);
-    tabCompleteClasses = new Reflections("io.RPGCraft.FableCraft.commands")
+    Set<Class<? extends CommandInterface>> commandTypes = new Reflections(COMMAND_PACKAGE)
       .getSubTypesOf(CommandInterface.class);
 
     Map<String, Class<? extends CommandInterface>> classesByName = new HashMap<>();
-    for (Class<? extends CommandInterface> clazz : allClasses) {
+    for (Class<? extends CommandInterface> clazz : commandTypes) {
       classesByName.putIfAbsent(makeCommandName(clazz.getName()), clazz);
     }
     commandClasses = Map.copyOf(classesByName);
@@ -37,55 +36,56 @@ public class CommandManager implements CommandExecutor, TabCompleter {
 
   @Override
   public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
-    if (!(sender instanceof Player p)) {
+    if (!(sender instanceof Player player)) {
       yamlGetter.sendMessage(sender, "messages.general.onlyPlayers", "&cThis command can only be used by players.");
       return true;
     }
     if (args.length == 0) {
-      p.sendMessage(yamlGetter.getMessage("messages.error.noValidArgument", p, true));
+      player.sendMessage(yamlGetter.getMessage("messages.error.noValidArgument", player, true));
       return true;
     }
-    if (!p.hasPermission("rpgcraft.command")) {
-      p.sendMessage(yamlGetter.getMessage("messages.error.noPermission", p, true));
-      return true;
-    }
-
-
-    Class<? extends CommandInterface> commandClass = commandClasses.get(args[0]);
-    if (commandClass == null) {
+    if (!player.hasPermission("rpgcraft.command")) {
+      player.sendMessage(yamlGetter.getMessage("messages.error.noPermission", player, true));
       return true;
     }
 
-    CommandInterface instance = createInstance(commandClass);
-    if (instance.isEnabled()) {
-      instance.onCommand(sender, command, label, Arrays.copyOfRange(args, 1, args.length));
+    CommandInterface handler = createEnabledHandler(commandClasses.get(args[0]));
+    if (handler != null) {
+      handler.onCommand(sender, command, label, subcommandArgs(args));
     }
     return true;
   }
 
   @Override
   public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
-    if (args.length == 1){
-      List<String> commands = new ArrayList<>(List.of());
-      for (Class<? extends CommandInterface> clazz : tabCompleteClasses) {
-        CommandInterface instance = createInstance(clazz);
-        if (instance.isEnabled()) {
+    if (args.length == 1) {
+      List<String> commands = new ArrayList<>();
+      for (Class<? extends CommandInterface> clazz : commandClasses.values()) {
+        if (createEnabledHandler(clazz) != null) {
           commands.add(makeCommandName(clazz.getName()));
         }
       }
       return commands;
-    } else {
-      Class<? extends CommandInterface> commandClass = commandClasses.get(args[0]);
-      if (commandClass == null) {
-        return List.of();
-      }
+    }
 
-      CommandInterface instance = createInstance(commandClass);
-      if (instance.isEnabled()) {
-        return instance.onTabComplete(sender, command, label, Arrays.copyOfRange(args, 1, args.length));
+    if (args.length > 1) {
+      CommandInterface handler = createEnabledHandler(commandClasses.get(args[0]));
+      if (handler != null) {
+        return handler.onTabComplete(sender, command, label, subcommandArgs(args));
       }
     }
     return List.of();
+  }
+
+  private CommandInterface createEnabledHandler(Class<? extends CommandInterface> clazz) {
+    if (clazz == null) return null;
+
+    CommandInterface handler = createInstance(clazz);
+    return handler.isEnabled() ? handler : null;
+  }
+
+  private static String[] subcommandArgs(String[] args) {
+    return Arrays.copyOfRange(args, 1, args.length);
   }
 
   private CommandInterface createInstance(Class<? extends CommandInterface> clazz) {

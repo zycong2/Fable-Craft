@@ -1,10 +1,10 @@
 package io.RPGCraft.FableCraft.Utils.Placeholders;
 
+import io.RPGCraft.FableCraft.Utils.NumberUtils;
+
 import io.RPGCraft.FableCraft.Utils.Placeholders.PlaceholderTypes.ChatPlaceholders;
 import io.RPGCraft.FableCraft.Utils.Placeholders.PlaceholderTypes.PlayerPlaceholders;
 import io.RPGCraft.FableCraft.Utils.Placeholders.PlaceholderUtils.Placeholder;
-import lombok.Getter;
-
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.*;
@@ -12,8 +12,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class PlaceholdersRegistry {
-  @Getter
   private static final Map<String, Method> placeholders = new HashMap<>();
+
+  public static Map<String, Method> getPlaceholders() {
+    return placeholders;
+  }
 
   public void init(){
     registerPlaceholders(placeholders, PlayerPlaceholders.class, ChatPlaceholders.class);
@@ -31,7 +34,7 @@ public class PlaceholdersRegistry {
     });
   }
 
-  public static <T> String parse(String text, T context) {
+  public static <T> String parse(String text, T context, boolean formatNumbers) {
     for (Map.Entry<String, Method> entry : PlaceholdersRegistry.placeholders.entrySet()) {
       String placeholder = entry.getKey();
       if (!text.contains(placeholder)) continue;
@@ -48,7 +51,9 @@ public class PlaceholdersRegistry {
           }
         }
         Object result = m.invoke(null, args.toArray());
-        text = text.replace(placeholder, result != null ? result.toString() : "null");
+        String replacement = result == null ? "null"
+          : formatNumbers ? NumberUtils.formatForDisplay(result) : result.toString();
+        text = text.replace(placeholder, replacement);
 
       } catch (Exception e) {
         text = text.replace(placeholder, "ERR");
@@ -61,7 +66,7 @@ public class PlaceholdersRegistry {
 
 
   public static String round(Double input){
-    return String.valueOf(Math.round(input));
+    return NumberUtils.formatDecimal(input);
   }
 }
 

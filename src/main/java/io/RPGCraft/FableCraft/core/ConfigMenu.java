@@ -4,6 +4,7 @@ import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.Utils.ChatInputManager;
 import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
+import io.RPGCraft.FableCraft.Utils.NumberUtils;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import org.bukkit.Bukkit;
@@ -116,6 +117,7 @@ public class ConfigMenu implements Listener {
       .clickEvent(ctx -> {
         yamlManager.getInstance().setEditing(true);
         yamlManager.getInstance().loadData();
+        QuestWaypointManager.refreshOnlinePlayers();
         sendConfigMessage(p, "reloaded", "&aConfiguration reloaded!");
         openConfigMenu(p);
       }));
@@ -643,6 +645,25 @@ public class ConfigMenu implements Listener {
             "&eClick to configure")
       .clickEvent(ctx -> openItemDefaultsConfig(p)));
 
+    boolean removeVanillaItems = config.getBoolean("items.removeAllVanillaItems", false);
+    gui.setItem(12, new GUIItem()
+      .material(removeVanillaItems ? Material.BARRIER : Material.APPLE)
+      .name("&7Remove Vanilla Items")
+      .lore("&7Current: " + (removeVanillaItems ? "&aEnabled" : "&cDisabled"),
+            "&7Clears vanilla items from player",
+            "&7inventories when they join",
+            "&7Custom plugin items are preserved.",
+            "",
+            "&eClick to toggle")
+      .clickEvent(ctx -> {
+        yamlManager.getInstance().setEditing(true);
+        config.set("items.removeAllVanillaItems", !removeVanillaItems);
+        yamlManager.getInstance().saveData();
+        sendConfigMessage(p, "items.vanillaItemsToggle", "&aVanilla item removal %state%!",
+          "state", !removeVanillaItems ? "enabled" : "disabled");
+        openItemsMobsConfig(p);
+      }));
+
     // Back button
     gui.setItem(13, new GUIItem()
       .material(Material.ARROW)
@@ -953,7 +974,9 @@ public class ConfigMenu implements Listener {
             yamlManager.getInstance().setEditing(true);
             config.set(path, value);
             yamlManager.getInstance().saveData();
-            pl.sendMessage(RPGCraft.MM("&a" + name + " set to " + value + "."));
+            pl.sendMessage(RPGCraft.MM(NumberUtils.formatNumbersInText(
+              "&a" + name + " set to " + value + "."
+            )));
           } catch (NumberFormatException e) {
             pl.sendMessage(RPGCraft.MM("&cInvalid number. Enter a whole number of at least " + minimum + "."));
           }
@@ -980,9 +1003,13 @@ public class ConfigMenu implements Listener {
             yamlManager.getInstance().setEditing(true);
             config.set(path, value);
             yamlManager.getInstance().saveData();
-            pl.sendMessage(RPGCraft.MM("&a" + name + " set to " + value + "."));
+            pl.sendMessage(RPGCraft.MM(NumberUtils.formatNumbersInText(
+              "&a" + name + " set to " + value + "."
+            )));
           } catch (NumberFormatException e) {
-            pl.sendMessage(RPGCraft.MM("&cInvalid number. Enter a number of at least " + minimum + "."));
+            pl.sendMessage(RPGCraft.MM(NumberUtils.formatNumbersInText(
+              "&cInvalid number. Enter a number of at least " + minimum + "."
+            )));
           }
         });
       }));
@@ -1032,7 +1059,9 @@ public class ConfigMenu implements Listener {
           yamlManager.getInstance().setEditing(true);
           config.set(path, value);
           yamlManager.getInstance().saveData();
-          pl.sendMessage(RPGCraft.MM("&a" + name + " set to " + value + "."));
+          pl.sendMessage(RPGCraft.MM(NumberUtils.formatNumbersInText(
+            "&a" + name + " set to " + value + "."
+          )));
         });
       }));
   }

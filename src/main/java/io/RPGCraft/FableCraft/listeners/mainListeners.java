@@ -25,13 +25,13 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.metadata.FixedMetadataValue;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import static io.RPGCraft.FableCraft.RPGCraft.Colorize;
 import static io.RPGCraft.FableCraft.RPGCraft.MM;
 import static io.RPGCraft.FableCraft.RPGCraft.itemStats;
 import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.*;
+import static io.RPGCraft.FableCraft.core.Stats.Stats.removeAppliedGearBonuses;
 import static io.RPGCraft.FableCraft.core.Stats.Stats.refresh;
 
 // This class handles a wide range of player-related events in the RPG plugin.
@@ -78,7 +78,25 @@ public class mainListeners implements Listener {
       replaceItemAtSlot(inventory, 40);
     }
 
-    Player p = event.getPlayer();
+    Player player = event.getPlayer();
+    if (yamlManager.getInstance().getFileConfig("config").getBoolean("items.removeAllVanillaItems", false)) {
+      PlayerInventory inventory = player.getInventory();
+      for (int slot = 0; slot < inventory.getSize(); slot++) {
+        ItemStack item = inventory.getItem(slot);
+        if (item == null || item.isEmpty() || item.getType().isAir()) continue;
+        if (PDCHelper.getItemPDC("customItemName", item) == null) {
+          inventory.setItem(slot, null);
+        }
+      }
+
+      ItemStack cursorItem = player.getItemOnCursor();
+      if (cursorItem != null && !cursorItem.isEmpty() && !cursorItem.getType().isAir()
+        && PDCHelper.getItemPDC("customItemName", cursorItem) == null) {
+        player.setItemOnCursor(null);
+      }
+    }
+
+    Player p = player;
 
     for (Player pla : Bukkit.getServer().getOnlinePlayers()) {
       // Send either join or first-join message to all players
@@ -135,7 +153,7 @@ public class mainListeners implements Listener {
     p.getInventory().setHeldItemSlot(0);
   }
 
-  // When player quits, remove any gear-based stats and notify players
+  // When player quits, remove tracked gear bonuses and notify players
   @EventHandler
   void onQuit(PlayerQuitEvent event) {
     Player p = event.getPlayer();
@@ -146,22 +164,7 @@ public class mainListeners implements Listener {
     }
     event.setQuitMessage("");
 
-    // Remove armor-based stats
-    List<ItemStack> gear = new ArrayList<>(List.of());
-    if (p.getEquipment().getHelmet() != null && !p.getEquipment().getHelmet().equals(ItemStack.of(Material.AIR))) gear.add(p.getEquipment().getHelmet());
-    if (p.getEquipment().getChestplate() != null && !p.getEquipment().getChestplate().equals(ItemStack.of(Material.AIR))) gear.add(p.getEquipment().getChestplate());
-    if (p.getEquipment().getLeggings() != null && !p.getEquipment().getLeggings().equals(ItemStack.of(Material.AIR))) gear.add(p.getEquipment().getLeggings());
-    if (p.getEquipment().getBoots() != null && !p.getEquipment().getBoots().equals(ItemStack.of(Material.AIR))) gear.add(p.getEquipment().getBoots());
-
-
-
-    for (ItemStack item : gear) {
-      for (String s : itemStats) {
-        if (getItemPDC(s, item) != null && getPlayerPDC(s, p) != null) {
-          setPlayerPDC(s, p, String.valueOf(Double.parseDouble(PDCHelper.getPlayerPDC(s, p)) - Double.parseDouble(PDCHelper.getItemPDC(s, item))));
-        }
-      }
-    }
+    removeAppliedGearBonuses(p);
 
     resetStats.checkCurrentStats(p);
 

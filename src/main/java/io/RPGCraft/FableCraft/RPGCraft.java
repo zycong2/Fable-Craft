@@ -1,9 +1,9 @@
 package io.RPGCraft.FableCraft;
 
 import ch.njol.skript.Skript;
+import ch.njol.skript.lang.Effect;
+import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.util.SimpleEvent;
-import ch.njol.skript.registrations.EventValues;
-import ch.njol.skript.util.Getter;
 import io.RPGCraft.FableCraft.Tasks.Actionbar;
 import io.RPGCraft.FableCraft.Tasks.Sidebar;
 import io.RPGCraft.FableCraft.Utils.ChatInputManager;
@@ -17,6 +17,18 @@ import io.RPGCraft.FableCraft.Utils.commandHelper.CommandManager;
 import io.RPGCraft.FableCraft.Utils.money.BankManager;
 import io.RPGCraft.FableCraft.Utils.money.ShopManager;
 import io.RPGCraft.FableCraft.Utils.skript.onAchievementUnlock;
+import io.RPGCraft.FableCraft.Utils.skript.EffAddCoins;
+import io.RPGCraft.FableCraft.Utils.skript.EffAddSkillXP;
+import io.RPGCraft.FableCraft.Utils.skript.EffGiveCustomItem;
+import io.RPGCraft.FableCraft.Utils.skript.EffRemoveCoins;
+import io.RPGCraft.FableCraft.Utils.skript.EffSetStat;
+import io.RPGCraft.FableCraft.Utils.skript.ExprPlayerCoins;
+import io.RPGCraft.FableCraft.Utils.skript.ExprPlayerLevel;
+import io.RPGCraft.FableCraft.Utils.skript.ExprPlayerParty;
+import io.RPGCraft.FableCraft.Utils.skript.ExprPlayerStat;
+import io.RPGCraft.FableCraft.Utils.skript.ExprSkillXP;
+import io.RPGCraft.FableCraft.Utils.skript.customItem;
+import io.RPGCraft.FableCraft.Utils.skript.customMob;
 import io.RPGCraft.FableCraft.Utils.skript.onMoneyChange;
 import io.RPGCraft.FableCraft.Utils.skript.onPartyJoin;
 import io.RPGCraft.FableCraft.Utils.skript.onPartyLeave;
@@ -27,6 +39,7 @@ import io.RPGCraft.FableCraft.Utils.skript.onQuestUpdate;
 import io.RPGCraft.FableCraft.Utils.skript.onSkillXPGain;
 import io.RPGCraft.FableCraft.commands.NPC.NPChandler.TypeHandler;
 import io.RPGCraft.FableCraft.commands.NPC.NPChandler.setPDC;
+import io.RPGCraft.FableCraft.commands.playerCommands.StatsCommand;
 import io.RPGCraft.FableCraft.commands.buildHelper;
 import io.RPGCraft.FableCraft.commands.LootTableEditor;
 import io.RPGCraft.FableCraft.commands.ShopEditor;
@@ -41,6 +54,7 @@ import io.RPGCraft.FableCraft.core.CraftingStations;
 import io.RPGCraft.FableCraft.core.InventoryManager;
 import io.RPGCraft.FableCraft.core.MobSkillManager;
 import io.RPGCraft.FableCraft.core.PartyManager;
+import io.RPGCraft.FableCraft.core.QuestWaypointManager;
 import io.RPGCraft.FableCraft.core.SpellManager;
 import io.RPGCraft.FableCraft.core.Helpers.lootTableHelper;
 import io.RPGCraft.FableCraft.core.Integrations.BetterHudIntegration;
@@ -50,9 +64,17 @@ import io.RPGCraft.FableCraft.core.Stats.Stats;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import io.RPGCraft.FableCraft.listeners.*;
 import io.RPGCraft.FableCraft.listeners.Chat.Chat;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.skriptlang.skript.addon.SkriptAddon;
+import org.skriptlang.skript.bukkit.lang.eventvalue.EventValue;
+import org.skriptlang.skript.bukkit.lang.eventvalue.EventValueRegistry;
+import org.skriptlang.skript.bukkit.registration.BukkitSyntaxInfos;
+import org.skriptlang.skript.registration.DefaultSyntaxInfos;
+import org.skriptlang.skript.registration.SyntaxInfo;
+import org.skriptlang.skript.registration.SyntaxRegistry;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -108,6 +130,8 @@ public final class RPGCraft extends JavaPlugin {
     }
 
     if (yamlManager.getInstance().getFileConfig("config").getBoolean("items.removeDefaultRecipes")) {Bukkit.clearRecipes();} else {Bukkit.resetRecipes();}
+    CustomEnchantments customEnchantments = new CustomEnchantments();
+    customEnchantments.init();
     yamlManager.getInstance().getCustomItems();
     mobs.reloadSpawns();
     setPDC.initializeNPCs();
@@ -116,7 +140,6 @@ public final class RPGCraft extends JavaPlugin {
     new PlaceholdersRegistry().init();
     PartyManager.getInstance().init();
     InventoryManager.getInstance().init();
-    new CustomEnchantments().init();
     new CraftingStations().init();
     Achievements.loadAdvancements(this);
 
@@ -124,6 +147,13 @@ public final class RPGCraft extends JavaPlugin {
     this.getCommand("RPGCraft").setTabCompleter(commandManager);
     this.getCommand("RPGCraft").setExecutor(commandManager);
 
+    getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
+      StatsCommand.commands().stream()
+        .filter(command -> command.getName().equals("setStat"))
+        .forEach(event.registrar()::register));
+
+    QuestWaypointManager questWaypointManager = new QuestWaypointManager(this);
+    questWaypointManager.initialize();
     registerListeners(
       Sidebar.getInstance(),
       new mainListeners(),
@@ -134,6 +164,7 @@ public final class RPGCraft extends JavaPlugin {
       new Chat(),
       new TypeHandler(),
       new questEvents(),
+      questWaypointManager,
       new Stats(),
       new ChatInputManager(),
       new GUIListener(),
@@ -147,11 +178,12 @@ public final class RPGCraft extends JavaPlugin {
       new SkillProgression(),
       new PlayerLevel(),
       new CustomItemUpdateListener(this),
+      new CustomItemRecipeUnlockListener(),
       new BankManager(),
       new Achievements(),
       PartyManager.getInstance(),
       InventoryManager.getInstance(),
-      new CustomEnchantments(),
+      customEnchantments,
       new CraftingStations(),
       new ConfigMenu(),
       new MobSkillManager(),
@@ -215,129 +247,7 @@ public final class RPGCraft extends JavaPlugin {
     //Skript support - only register if Skript is loaded
     if (doesPluginExist("Skript")) {
       try {
-        Skript.registerEvent("quest start", SimpleEvent.class, onQuestStart.class, "quest start");
-
-        EventValues.registerEventValue(onQuestStart.class, Player.class,
-          new Getter<Player, onQuestStart>() {
-            @Override
-            public Player get(onQuestStart event) {
-              return event.getPlayer();
-            }
-          }, EventValues.TIME_NOW);
-
-        EventValues.registerEventValue(onQuestStart.class, String.class,
-          new Getter<String, onQuestStart>() {
-            @Override
-            public String get(onQuestStart event) {
-              return event.getContextString();
-            }
-          }, EventValues.TIME_NOW);
-
-        Skript.registerEvent("quest complete", SimpleEvent.class, onQuestComplete.class, "quest complete");
-
-        EventValues.registerEventValue(onQuestComplete.class, Player.class,
-          new Getter<Player, onQuestComplete>() {
-            @Override
-            public Player get(onQuestComplete event) {
-              return event.getPlayer();
-            }
-          }, EventValues.TIME_NOW);
-
-        EventValues.registerEventValue(onQuestComplete.class, String.class,
-          new Getter<String, onQuestComplete>() {
-            @Override
-            public String get(onQuestComplete event) {
-              return event.getContextString();
-            }
-          }, EventValues.TIME_NOW);
-
-
-        Skript.registerEvent("quest update", SimpleEvent.class, onQuestUpdate.class, "quest update");
-
-        EventValues.registerEventValue(onQuestUpdate.class, Player.class,
-          new Getter<Player, onQuestUpdate>() {
-            @Override
-            public Player get(onQuestUpdate event) {
-              return event.getPlayer();
-            }
-          }, EventValues.TIME_NOW);
-
-        EventValues.registerEventValue(onQuestUpdate.class, String.class,
-          new Getter<String, onQuestUpdate>() {
-            @Override
-            public String get(onQuestUpdate event) {
-              return event.getContextString();
-            }
-          }, EventValues.TIME_NOW);
-
-        EventValues.registerEventValue(onQuestUpdate.class, Location.class,
-          new Getter<Location, onQuestUpdate>() {
-            @Override
-            public Location get(onQuestUpdate event) {
-              return event.getLocation();
-            }
-          }, EventValues.TIME_NOW);
-
-        // Register new Skript events
-        Skript.registerEvent("achievement unlock", SimpleEvent.class, onAchievementUnlock.class, "achievement unlock");
-        EventValues.registerEventValue(onAchievementUnlock.class, Player.class, new Getter<Player, onAchievementUnlock>() {
-          @Override public Player get(onAchievementUnlock event) { return event.getPlayer(); }
-        }, EventValues.TIME_NOW);
-        EventValues.registerEventValue(onAchievementUnlock.class, String.class, new Getter<String, onAchievementUnlock>() {
-          @Override public String get(onAchievementUnlock event) { return event.getAchievementId(); }
-        }, EventValues.TIME_NOW);
-
-        Skript.registerEvent("player level up", SimpleEvent.class, onPlayerLevelUp.class, "player level up");
-        EventValues.registerEventValue(onPlayerLevelUp.class, Player.class, new Getter<Player, onPlayerLevelUp>() {
-          @Override public Player get(onPlayerLevelUp event) { return event.getPlayer(); }
-        }, EventValues.TIME_NOW);
-
-        Skript.registerEvent("party join", SimpleEvent.class, onPartyJoin.class, "party join");
-        EventValues.registerEventValue(onPartyJoin.class, Player.class, new Getter<Player, onPartyJoin>() {
-          @Override public Player get(onPartyJoin event) { return event.getPlayer(); }
-        }, EventValues.TIME_NOW);
-
-        Skript.registerEvent("party leave", SimpleEvent.class, onPartyLeave.class, "party leave");
-        EventValues.registerEventValue(onPartyLeave.class, Player.class, new Getter<Player, onPartyLeave>() {
-          @Override public Player get(onPartyLeave event) { return event.getPlayer(); }
-        }, EventValues.TIME_NOW);
-
-        Skript.registerEvent("money change", SimpleEvent.class, onMoneyChange.class, "money change");
-        EventValues.registerEventValue(onMoneyChange.class, Player.class, new Getter<Player, onMoneyChange>() {
-          @Override public Player get(onMoneyChange event) { return event.getPlayer(); }
-        }, EventValues.TIME_NOW);
-
-        Skript.registerEvent("skill XP gain", SimpleEvent.class, onSkillXPGain.class, "skill XP gain");
-        EventValues.registerEventValue(onSkillXPGain.class, Player.class, new Getter<Player, onSkillXPGain>() {
-          @Override public Player get(onSkillXPGain event) { return event.getPlayer(); }
-        }, EventValues.TIME_NOW);
-        EventValues.registerEventValue(onSkillXPGain.class, String.class, new Getter<String, onSkillXPGain>() {
-          @Override public String get(onSkillXPGain event) { return event.getSkillName(); }
-        }, EventValues.TIME_NOW);
-
-        // Load all Skript expressions and effects via reflection
-        String[] skriptClasses = {
-          "io.RPGCraft.FableCraft.Utils.skript.customItem",
-          "io.RPGCraft.FableCraft.Utils.skript.customMob",
-          "io.RPGCraft.FableCraft.Utils.skript.ExprPlayerCoins",
-          "io.RPGCraft.FableCraft.Utils.skript.ExprPlayerLevel",
-          "io.RPGCraft.FableCraft.Utils.skript.ExprPlayerStat",
-          "io.RPGCraft.FableCraft.Utils.skript.ExprPlayerParty",
-          "io.RPGCraft.FableCraft.Utils.skript.ExprSkillXP",
-          "io.RPGCraft.FableCraft.Utils.skript.EffAddCoins",
-          "io.RPGCraft.FableCraft.Utils.skript.EffRemoveCoins",
-          "io.RPGCraft.FableCraft.Utils.skript.EffSetStat",
-          "io.RPGCraft.FableCraft.Utils.skript.EffAddSkillXP",
-          "io.RPGCraft.FableCraft.Utils.skript.EffGiveCustomItem"
-        };
-        for (String className : skriptClasses) {
-          try {
-            Class.forName(className);
-            getLogger().info("Registered Skript element: " + className.substring(className.lastIndexOf('.') + 1));
-          } catch (ClassNotFoundException e) {
-            getLogger().severe("Could not load Skript element: " + className);
-          }
-        }
+        registerSkriptSupport();
       } catch (Exception e) {
         getLogger().warning("Failed to register Skript events (Skript may not be fully loaded yet).");
       }
@@ -368,11 +278,107 @@ public final class RPGCraft extends JavaPlugin {
     });
   }
 
+  @SuppressWarnings("removal")
+  private void registerSkriptSupport() {
+    SkriptAddon addon = Skript.registerAddon(this);
+    SyntaxRegistry syntaxRegistry = addon.syntaxRegistry();
+
+    registerSkriptEvent(syntaxRegistry, "quest start", onQuestStart.class);
+    registerSkriptEvent(syntaxRegistry, "quest complete", onQuestComplete.class);
+    registerSkriptEvent(syntaxRegistry, "quest update", onQuestUpdate.class);
+    registerSkriptEvent(syntaxRegistry, "achievement unlock", onAchievementUnlock.class);
+    registerSkriptEvent(syntaxRegistry, "player level up", onPlayerLevelUp.class);
+    registerSkriptEvent(syntaxRegistry, "party join", onPartyJoin.class);
+    registerSkriptEvent(syntaxRegistry, "party leave", onPartyLeave.class);
+    registerSkriptEvent(syntaxRegistry, "money change", onMoneyChange.class);
+    registerSkriptEvent(syntaxRegistry, "skill XP gain", onSkillXPGain.class);
+
+    EventValueRegistry eventValues = addon.registry(EventValueRegistry.class);
+    eventValues.register(EventValue.simple(onQuestStart.class, Player.class, onQuestStart::getPlayer));
+    eventValues.register(EventValue.simple(onQuestStart.class, String.class, onQuestStart::getContextString));
+    eventValues.register(EventValue.simple(onQuestComplete.class, Player.class, onQuestComplete::getPlayer));
+    eventValues.register(EventValue.simple(onQuestComplete.class, String.class, onQuestComplete::getContextString));
+    eventValues.register(EventValue.simple(onQuestUpdate.class, Player.class, onQuestUpdate::getPlayer));
+    eventValues.register(EventValue.simple(onQuestUpdate.class, String.class, onQuestUpdate::getContextString));
+    eventValues.register(EventValue.simple(onQuestUpdate.class, Location.class, onQuestUpdate::getLocation));
+    eventValues.register(EventValue.simple(onAchievementUnlock.class, Player.class, onAchievementUnlock::getPlayer));
+    eventValues.register(EventValue.simple(onAchievementUnlock.class, String.class, onAchievementUnlock::getAchievementId));
+    eventValues.register(EventValue.simple(onPlayerLevelUp.class, Player.class, onPlayerLevelUp::getPlayer));
+    eventValues.register(EventValue.simple(onPartyJoin.class, Player.class, onPartyJoin::getPlayer));
+    eventValues.register(EventValue.simple(onPartyLeave.class, Player.class, onPartyLeave::getPlayer));
+    eventValues.register(EventValue.simple(onMoneyChange.class, Player.class, onMoneyChange::getPlayer));
+    eventValues.register(EventValue.simple(onSkillXPGain.class, Player.class, onSkillXPGain::getPlayer));
+    eventValues.register(EventValue.simple(onSkillXPGain.class, String.class, onSkillXPGain::getSkillName));
+
+    registerSkriptEffect(addon, EffAddCoins.class,
+      "add %number% to (player's coins|the player's money)");
+    registerSkriptEffect(addon, EffRemoveCoins.class,
+      "remove %number% from (player's coins|the player's money)");
+    registerSkriptEffect(addon, EffSetStat.class,
+      "set stat %string% of %player% to %number%");
+    registerSkriptEffect(addon, EffAddSkillXP.class,
+      "add %number% to (player's|the player's) skill XP %string%");
+    registerSkriptEffect(addon, EffGiveCustomItem.class,
+      "give custom item %string% to %player%");
+    registerSkriptEffect(addon, customMob.class,
+      "spawn custom mob %string% at %location%");
+
+    registerSkriptExpression(addon, ExprPlayerCoins.class, Number.class,
+      "(player's coins|the player's money)", "player's coins", "the player's money");
+    registerSkriptExpression(addon, ExprPlayerLevel.class, Number.class,
+      "(player's level|the player's level)");
+    registerSkriptExpression(addon, ExprPlayerStat.class, Number.class,
+      "(player's stat|the player's stat) %string%");
+    registerSkriptExpression(addon, ExprPlayerParty.class, String.class,
+      "(player's party|the player's party)");
+    registerSkriptExpression(addon, ExprSkillXP.class, Number.class,
+      "(player's skill XP|the player's skill XP) %string%");
+    registerSkriptExpression(addon, customItem.class, ItemStack.class,
+      "custom item %string%");
+  }
+
+  private static void registerSkriptEvent(
+    SyntaxRegistry syntaxRegistry,
+    String name,
+    Class<? extends org.bukkit.event.Event> eventClass
+  ) {
+    syntaxRegistry.register(BukkitSyntaxInfos.Event.KEY,
+      BukkitSyntaxInfos.Event.builder(SimpleEvent.class, name)
+        .supplier(SimpleEvent::new)
+        .addEvent(eventClass)
+        .addPattern(name)
+        .build());
+  }
+
+  private static <E extends Effect> void registerSkriptEffect(
+    SkriptAddon addon,
+    Class<E> effectClass,
+    String pattern
+  ) {
+    addon.syntaxRegistry().register(SyntaxRegistry.EFFECT,
+      SyntaxInfo.builder(effectClass).addPattern(pattern).build());
+  }
+
+  private static <E extends Expression<R>, R> void registerSkriptExpression(
+    SkriptAddon addon,
+    Class<E> expressionClass,
+    Class<R> returnType,
+    String... patterns
+  ) {
+    DefaultSyntaxInfos.Expression<E, R> syntaxInfo =
+      DefaultSyntaxInfos.Expression.builder(expressionClass, returnType)
+        .priority(SyntaxInfo.SIMPLE)
+        .addPatterns(patterns)
+        .build();
+    addon.syntaxRegistry().register(SyntaxRegistry.EXPRESSION, syntaxInfo);
+  }
+
   private void registerListeners(Listener... l) {
     Arrays.asList(l).forEach(I-> getServer().getPluginManager().registerEvents(I, this));
   }
 
   public void onDisable() {
+    QuestWaypointManager.shutdown();
     yamlManager.getInstance().setOption("data", "customMobs", customMobs);
     if (!yamlManager.getInstance().saveData()) {
       Bukkit.getLogger().severe("Failed to save data!");

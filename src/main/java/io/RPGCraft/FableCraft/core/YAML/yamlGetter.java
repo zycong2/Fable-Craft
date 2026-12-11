@@ -1,6 +1,8 @@
 package io.RPGCraft.FableCraft.core.YAML;
 
 import net.kyori.adventure.text.Component;
+import io.RPGCraft.FableCraft.Utils.BukkitRegistryLookup;
+import io.RPGCraft.FableCraft.Utils.NumberUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -11,7 +13,6 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -85,7 +86,7 @@ public class yamlGetter {
     YamlConfiguration messages = yamlManager.getInstance().getFileConfig("messages");
     String message = messages != null ? messages.getString(path, fallback) : fallback;
     for (Map.Entry<String, ?> placeholder : placeholders.entrySet()) {
-      message = message.replace("%" + placeholder.getKey() + "%", String.valueOf(placeholder.getValue()));
+      message = message.replace("%" + placeholder.getKey() + "%", NumberUtils.formatForDisplay(placeholder.getValue()));
     }
     if (target != null) {
       message = Placeholder.setPlaceholders(message, round, (Entity) target);
@@ -132,7 +133,7 @@ public class yamlGetter {
 
   private static String formatText(String message, Player target, Map<String, ?> placeholders) {
     for (Map.Entry<String, ?> placeholder : placeholders.entrySet()) {
-      message = message.replace("%" + placeholder.getKey() + "%", String.valueOf(placeholder.getValue()));
+      message = message.replace("%" + placeholder.getKey() + "%", NumberUtils.formatForDisplay(placeholder.getValue()));
     }
     return Placeholder.setPlaceholders(message, true, (Entity) target);
   }
@@ -143,16 +144,17 @@ public class yamlGetter {
     if (messages == null || !messages.getBoolean(path + ".enabled", false)) return;
 
     String soundName = messages.getString(path + ".type", "ENTITY_EXPERIENCE_ORB_PICKUP");
-    try {
-      target.playSound(
-        target.getLocation(),
-        org.bukkit.Sound.valueOf(soundName.toUpperCase(Locale.ROOT)),
-        (float) messages.getDouble(path + ".volume", 0.7),
-        (float) messages.getDouble(path + ".pitch", 1.2)
-      );
-    } catch (IllegalArgumentException ex) {
+    org.bukkit.Sound sound = BukkitRegistryLookup.sound(soundName);
+    if (sound == null) {
       Bukkit.getLogger().warning("Invalid message sound '" + soundName + "' at " + path + ".type");
+      return;
     }
+    target.playSound(
+      target.getLocation(),
+      sound,
+      (float) messages.getDouble(path + ".volume", 0.7),
+      (float) messages.getDouble(path + ".pitch", 1.2)
+    );
   }
 
   public static List<Object> getAllNodesInDB(String DBFolder, String path) {

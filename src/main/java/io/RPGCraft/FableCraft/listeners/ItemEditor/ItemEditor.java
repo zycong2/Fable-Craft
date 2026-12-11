@@ -4,6 +4,8 @@ import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.Utils.ChatInputManager;
 import io.RPGCraft.FableCraft.Utils.GUI.GUI;
 import io.RPGCraft.FableCraft.Utils.GUI.GUIItem;
+import io.RPGCraft.FableCraft.core.CustomEnchantments;
+import io.RPGCraft.FableCraft.core.CustomItemRecipeUnlocks;
 import io.RPGCraft.FableCraft.core.MainGUI;
 import io.RPGCraft.FableCraft.core.Stats.Stats;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
@@ -42,7 +44,8 @@ import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.getItemPDC;
  * In-game editor for the items in the itemDB folder.
  *
  * Every option that yamlManager.getItem() reads can be edited from here:
- *   itemType, name, lore, customModelData, rarity, group, enchantments, hide,
+ *   itemType, name, lore, customModelData, rarity, group, enchantments, customEnchantments,
+ *   enchantmentGlintOverride, hide,
  *   every stat in RPGCraft.itemStats, recipe.type / shape / ingredients / permission,
  *   color (leather armor), title / author / pages (written books) and nutrition.
  *
@@ -89,10 +92,18 @@ public class ItemEditor {
       ItemStack stack = yamlManager.getItem(itemName(meta.getFirst().asString()));
       if (stack == null) return;
 
+      ItemStack itemToUnlock = stack.clone();
       player.getInventory().addItem(stack);
+      CustomItemRecipeUnlocks.discoverIfInInventory(player, itemToUnlock);
       Stats.refreshNextTick(player);
     });
     inv.setItem(4, item);
+
+    inv.setItem(8, button("&eEnchantment Glint", Material.GLOWSTONE_DUST,
+      "Force the enchantment glow on or off.",
+      p -> startInput(p, null,
+        prompt("enchantmentGlint", "&7Enter &ftrue&7, &ffalse&7, or &fremove&7 to use the default."),
+        n -> current(n, "enchantmentGlintOverride"), ItemEditor::setEnchantmentGlintOverride)));
 
     // ---------------- Row 1: general ----------------
     inv.setItem(9, button("&aDisplay Name", Material.NAME_TAG, "Rename the item. Color codes allowed!",
@@ -133,6 +144,12 @@ public class ItemEditor {
         prompt("hideFlags", "&7Enter a flag to toggle it: &f%values%", "values", flagNames()),
         n -> current(n, "hide"), ItemEditor::toggleHideFlag)));
 
+    inv.setItem(17, button("&dCustom Enchantments", Material.ENCHANTED_BOOK,
+      "Assign custom enchantments and levels to this item.",
+      p -> startInput(p, null,
+        prompt("customEnchantments", "&7Enter <enchantmentId> <level>; level 0 removes it."),
+        n -> current(n, "customEnchantments"), ItemEditor::editCustomEnchantment)));
+
     // ---------------- Row 2: stats (built from RPGCraft.itemStats) ----------------
     int slot = 18;
     for (String stat : editableStats()) {
@@ -144,10 +161,16 @@ public class ItemEditor {
 
       StatIcon icon = STAT_ICONS.getOrDefault(stat, new StatIcon(Material.PAPER, "&f"));
       String label = formatStatName(stat);
+      String description = stat.equals("AttackDamage")
+        ? "Set attack damage; a value replaces the material's default attack damage."
+        : "Define " + label + " stats.";
+      String statPrompt = stat.equals("AttackDamage")
+        ? "&7A value replaces the material's base attack damage. Type &fremove &7to restore it."
+        : "&7Decimals are allowed. Type &fremove &7to delete the stat.";
 
-      inv.setItem(slot++, button(icon.color() + label, icon.material(), "Define " + label + " stats.",
+      inv.setItem(slot++, button(icon.color() + label, icon.material(), description,
         p -> startInput(p, "messages.itemeditor.stats.info",
-          prompt("stats", "&7Decimals are allowed. Type &fremove &7to delete the stat."),
+          prompt("stats", statPrompt),
           n -> current(n, stat),
           (pl, key, in) -> updateStat(pl, key, stat, in))));
     }
@@ -458,6 +481,68 @@ public class ItemEditor {
     boolean remove = text.equalsIgnoreCase("remove");
     commit(p, key, "recipe.permission", remove ? null : text,
       () -> sendMsg(p, "messages.itemeditor.craftingperm.success", true));
+  }
+
+  private static void editCustomEnchantment(Player p, String key, Component input) {
+    String[] parts = plaintext(input).trim().split("\\s+");
+    if (parts.length != 2) {
+      say(p, "customEnchantments.format", "&cFormat: <enchantmentId> <level>; level 0 removes it.");
+      return;
+    }
+
+    CustomEnchantments.EnchantmentDef definition = CustomEnchantments.getEnchantment(parts[0]);
+    if (definition == null) {
+      say(p, "customEnchantments.notFound", "&cUnknown custom enchantment ID: &f%id%", "id", parts[0]);
+      return;
+    }
+
+    int level = parseInt(parts[1], -1);
+    if (level < 0 || (level > 0 && !CustomEnchantments.isValidCustomEnchantLevel(definition, level))) {
+      say(p, "customEnchantments.invalidLevel", "&cLevel must be 0 to remove it or between 1 and %max%.",
+        "max", definition.maxLevel);
+      return;
+    }
+
+    String name = itemName(key);
+    YamlConfiguration file = findItemFile(name);
+    if (file == null) {
+      sendMsg(p, "messages.itemeditor.itemNotFound", true);
+      return;
+    }
+    List<String> entries = updateCustomEnchantments(file.getStringList(name + ".customEnchantments"), definition.id, level);
+    commit(p, key, "customEnchantments", entries.isEmpty() ? null : entries,
+      () -> say(p, "customEnchantments.updated", "&aCustom enchantment %id% updated.", "id", definition.id));
+  }
+
+  static List<String> updateCustomEnchantments(List<String> existing, String enchantmentId, int level) {
+    List<String> updated = new ArrayList<>();
+    if (existing != null) {
+      for (String entry : existing) {
+        if (entry == null) continue;
+        String[] parts = entry.split(":", 2);
+        if (!parts[0].trim().equalsIgnoreCase(enchantmentId)) updated.add(entry);
+      }
+    }
+    if (level > 0) updated.add(enchantmentId + ":" + level);
+    return updated;
+  }
+
+  private static void setEnchantmentGlintOverride(Player p, String key, Component input) {
+    String text = plaintext(input).trim();
+    if (text.equalsIgnoreCase("remove")) {
+      commit(p, key, "enchantmentGlintOverride", null,
+        () -> say(p, "enchantmentGlint.removed", "&aEnchantment glint override removed."));
+      return;
+    }
+    if (!text.equalsIgnoreCase("true") && !text.equalsIgnoreCase("false")) {
+      say(p, "enchantmentGlint.invalid", "&cEnter &ftrue&c, &ffalse&c, or &fremove&c.");
+      return;
+    }
+
+    boolean enabled = Boolean.parseBoolean(text);
+    commit(p, key, "enchantmentGlintOverride", enabled,
+      () -> say(p, "enchantmentGlint.updated", "&aEnchantment glint is now %state%.",
+        "state", enabled ? "&aenabled" : "&cdisabled"));
   }
 
   private static void setRarity(Player p, String key, Component input) {
@@ -824,7 +909,8 @@ public class ItemEditor {
 
   private static boolean isKnownItem(String id) {
     Material mat = Material.matchMaterial(id);
-    return (mat != null && mat.isItem()) || findItemFile(id) != null;
+    return (mat != null && mat.isItem())
+      || yamlManager.isCustomItemReference(id);
   }
 
   /**

@@ -1,8 +1,6 @@
 package io.RPGCraft.FableCraft.Utils.skript;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Expression;
-import ch.njol.skript.lang.ExpressionType;
 import ch.njol.skript.lang.SkriptParser;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
@@ -11,15 +9,6 @@ import org.bukkit.event.Event;
 import org.bukkit.inventory.ItemStack;
 
 public class customItem extends SimpleExpression<ItemStack> {
-
-  static {
-    Skript.registerExpression(
-      customItem.class,
-      ItemStack.class,
-      ExpressionType.SIMPLE,
-      "custom item %string%"
-    );
-  }
 
   private Expression<String> name;
 
@@ -58,6 +47,7 @@ public class customItem extends SimpleExpression<ItemStack> {
     return "custom item " + name.toString(event, debug);
   }
 
+  @SuppressWarnings("unchecked")
   @Override
   public boolean init(
     Expression<?>[] expressions,

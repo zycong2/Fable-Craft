@@ -1,5 +1,6 @@
 package io.RPGCraft.FableCraft.commands.NPC.NPChandler;
 
+import io.RPGCraft.FableCraft.Utils.NumberUtils;
 import io.RPGCraft.FableCraft.Utils.commandHelper.CommandInterface;
 import io.RPGCraft.FableCraft.core.Helpers.PDCHelper;
 import io.RPGCraft.FableCraft.core.MobSkillManager;
@@ -57,6 +58,41 @@ public class setPDC implements CommandInterface {
           p.sendMessage(yamlGetter.getMessage("messages.npc.setPDC.usage", p, true));
           return true;
         }
+      } else if (args[0].equalsIgnoreCase("combatxp")) {
+        if (args.length == 3 && args[1].equalsIgnoreCase("set")) {
+          double xp;
+          try {
+            xp = Double.parseDouble(args[2]);
+          } catch (NumberFormatException exception) {
+            p.sendMessage(MM("&cCombat XP must be a non-negative number."));
+            return true;
+          }
+          if (!Double.isFinite(xp) || xp < 0) {
+            p.sendMessage(MM("&cCombat XP must be a non-negative number."));
+            return true;
+          }
+
+          Entity npc = findNearestNPC(p);
+          if (npc == null) {
+            p.sendMessage(yamlGetter.getMessage("messages.npc.notFound", p, true));
+            return true;
+          }
+          PDCHelper.setNPCPDC("combatXP", npc, xp);
+          p.sendMessage(MM("&aSet combat XP for &f" + npc.getName() + " &ato &f" + NumberUtils.formatDecimal(xp) + "&a."));
+          return true;
+        }
+        if (args.length == 2 && args[1].equalsIgnoreCase("remove")) {
+          Entity npc = findNearestNPC(p);
+          if (npc == null) {
+            p.sendMessage(yamlGetter.getMessage("messages.npc.notFound", p, true));
+            return true;
+          }
+          PDCHelper.setNPCPDC("combatXP", npc, null);
+          p.sendMessage(MM("&aRemoved combat XP from &f" + npc.getName() + "&a."));
+          return true;
+        }
+        p.sendMessage(MM("&cUsage: /rpgcraft setPDC combatxp set <xp> | remove"));
+        return true;
       }else if (args[0].equals("skill")){
         // /npc skill add <skillName> - add a skill to the nearest NPC
         // /npc skill remove <skillName> - remove a skill from the nearest NPC
@@ -98,11 +134,13 @@ public class setPDC implements CommandInterface {
   @Override
   public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String @NotNull [] args) {
     if (args.length == 1){
-      return List.of("set", "remove", "skill");
+      return List.of("set", "remove", "skill", "combatxp");
     }
     else {
       if (args[0].equals("set")) {
         return List.of("shop", "quest", "banker");
+      } else if (args[0].equalsIgnoreCase("combatxp") && args.length == 2) {
+        return List.of("set", "remove");
       } else if (args[0].equals("skill")) {
         if (args.length == 2) {
           return List.of("add", "remove");
@@ -112,6 +150,21 @@ public class setPDC implements CommandInterface {
       }
       return null;
     }
+  }
+
+  private Entity findNearestNPC(Player player) {
+    Entity nearest = null;
+    double nearestDistance = Double.MAX_VALUE;
+    for (Entity entity : player.getNearbyEntities(10, 10, 10)) {
+      if (!isCitizensNPC(entity)) continue;
+
+      double distance = player.getLocation().distanceSquared(entity.getLocation());
+      if (distance < nearestDistance) {
+        nearest = entity;
+        nearestDistance = distance;
+      }
+    }
+    return nearest;
   }
 
   public static void initializeNPCs(){

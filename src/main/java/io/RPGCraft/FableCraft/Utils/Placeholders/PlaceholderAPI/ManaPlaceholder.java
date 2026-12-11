@@ -1,5 +1,6 @@
 package io.RPGCraft.FableCraft.Utils.Placeholders.PlaceholderAPI;
 
+import io.RPGCraft.FableCraft.Utils.NumberUtils;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -28,11 +29,11 @@ public class ManaPlaceholder extends PlaceholderExpansion {
     if(player.isOnline()){
       Player p = (Player) player;
       if (params.equalsIgnoreCase("current")) {
-        return p.getMetadata("currentMana").getFirst().asString();
+        return NumberUtils.formatDecimal(p.getMetadata("currentMana").getFirst().asDouble());
       }else if (params.equalsIgnoreCase("max")) {
-        return getPlayerPDC("Mana", p);
+        return NumberUtils.formatForDisplay(getPlayerPDC("Mana", p));
       }else{
-        return getPlayerPDC("Mana", p);
+        return NumberUtils.formatForDisplay(getPlayerPDC("Mana", p));
       }
     }
     return "Player is not online";

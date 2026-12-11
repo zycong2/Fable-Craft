@@ -1,5 +1,7 @@
 package io.RPGCraft.FableCraft.Utils.Placeholders.PlaceholderTypes;
 
+import io.RPGCraft.FableCraft.Utils.NumberUtils;
+
 import io.RPGCraft.FableCraft.Utils.Placeholders.PlaceholderUtils.Placeholder;
 import net.luckperms.api.LuckPerms;
 import org.bukkit.Bukkit;
@@ -23,7 +25,7 @@ public class PlayerPlaceholders {
   @Placeholder(name = "currentHealth")
   public static String currentHealth(Entity e) {
     if (e instanceof Player p) {
-      return String.valueOf(Math.round(p.getMetadata("currentHealth").getFirst().asDouble()*100)/100);
+      return NumberUtils.formatDecimal(p.getMetadata("currentHealth").getFirst().asDouble());
     }else{
       return Colorize("The mob is not a living entity");
     }
@@ -32,7 +34,7 @@ public class PlayerPlaceholders {
   @Placeholder(name = "entitycurrentHealth")
   public static String entitycurrentHealth(Entity e) {
     if (e instanceof LivingEntity le) {
-      return String.valueOf(le.getHealth());
+      return NumberUtils.formatDecimal(le.getHealth());
     }else{
       return Colorize("The mob is not a living entity");
     }
@@ -41,7 +43,7 @@ public class PlayerPlaceholders {
   @Placeholder(name = "maxHealth")
   public static String maxHealth(Entity e) {
     if (e instanceof Player p) {
-      return getPlayerPDC("Health", p);
+      return NumberUtils.formatForDisplay(getPlayerPDC("Health", p));
     }else{
       return Colorize("The mob is not a living entity");
     }
@@ -50,7 +52,7 @@ public class PlayerPlaceholders {
   @Placeholder(name = "entitymaxHealth")
   public static String entityMaxHealth(Entity e) {
     if (e instanceof LivingEntity le) {
-      return String.valueOf(le.getMaxHealth());
+      return NumberUtils.formatDecimal(le.getMaxHealth());
     }else{
       return Colorize("The mob is not a living entity");
     }
@@ -59,7 +61,7 @@ public class PlayerPlaceholders {
   @Placeholder(name = "currentMana")
   public static String currentMana(Entity e) {
     if (e instanceof Player p) {
-      return String.valueOf(Math.round(p.getMetadata("currentMana").getFirst().asDouble()*100)/100);
+      return NumberUtils.formatDecimal(p.getMetadata("currentMana").getFirst().asDouble());
     }else{
       return Colorize("The mob is not a living entity");
     }
@@ -68,7 +70,7 @@ public class PlayerPlaceholders {
   @Placeholder(name = "maxMana")
   public static String maxMana(Entity e) {
     if (e instanceof Player p) {
-      return getPlayerPDC("Mana", p);
+      return NumberUtils.formatForDisplay(getPlayerPDC("Mana", p));
     }else{
       return Colorize("The mob is not a living entity");
     }
@@ -77,7 +79,7 @@ public class PlayerPlaceholders {
   @Placeholder(name = "Defense")
   public static String Defense(Entity e) {
     if (e instanceof Player p) {
-      return getPlayerPDC("Defense", p);
+      return NumberUtils.formatForDisplay(getPlayerPDC("Defense", p));
     }else{
       return Colorize("The mob is not a living entity");
     }
@@ -100,7 +102,7 @@ public class PlayerPlaceholders {
   @Placeholder(name = "money")
   public static String money(Entity e){
     if (e instanceof Player p){
-      return String.valueOf(getMoney(p));
+      return NumberUtils.formatForDisplay(getMoney(p));
     } else{
       return Colorize("The mob is not a player");
     }

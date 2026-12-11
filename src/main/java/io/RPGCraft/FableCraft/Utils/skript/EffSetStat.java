@@ -1,6 +1,5 @@
 package io.RPGCraft.FableCraft.Utils.skript;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser;
@@ -16,13 +15,6 @@ import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.setPlayerPDC;
  */
 public class EffSetStat extends Effect {
 
-  static {
-    Skript.registerEffect(
-      EffSetStat.class,
-      "set stat %string% of %player% to %number%"
-    );
-  }
-
   private Expression<String> statName;
   private Expression<Player> player;
   private Expression<Number> value;
@@ -36,6 +28,7 @@ public class EffSetStat extends Effect {
     setPlayerPDC(stat, p, String.valueOf(val));
   }
 
+  @SuppressWarnings("unchecked")
   @Override
   public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, SkriptParser.ParseResult parseResult) {
     if (expressions.length > 0) {

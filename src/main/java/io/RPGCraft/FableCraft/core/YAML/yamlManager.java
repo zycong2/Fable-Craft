@@ -1,7 +1,11 @@
 package io.RPGCraft.FableCraft.core.YAML;
 
 import io.RPGCraft.FableCraft.RPGCraft;
+import io.RPGCraft.FableCraft.core.CustomEnchantments;
+import io.RPGCraft.FableCraft.core.CustomItemRecipeUnlocks;
 import io.RPGCraft.FableCraft.core.Helpers.PDCHelper;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ItemAttributeModifiers;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Material;
@@ -12,6 +16,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.ShapelessRecipe;
 import org.bukkit.inventory.meta.BookMeta;
@@ -22,10 +27,14 @@ import org.yaml.snakeyaml.Yaml;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.logging.Logger;
 
 import static io.RPGCraft.FableCraft.RPGCraft.*;
@@ -283,7 +292,7 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.itemeditor.input.extra.stats", "&7Decimals are allowed. Type &fremove &7to delete the stat.");
               getFileConfig("messages").addDefault("messages.itemeditor.input.extra.recipeType", "&7Enter &fshaped&7, &fshapeless &7or &fremove &7(disables the recipe).");
               getFileConfig("messages").addDefault("messages.itemeditor.input.extra.recipeShape", "&7Rows separated by &f| &7and &f_ &7for an empty slot. Example: &f__W|_W_|S__");
-              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.recipeIngredients", "&7Shaped: &f#ADD W:OAK_PLANKS &7(letter:item)\n&7Shapeless: &f#ADD DIAMOND:5 &7(item:amount)\n&7Also: &f#SET <n> <entry>&7, &f#REMOVE <n>&7, &f#CLEAR");
+              getFileConfig("messages").addDefault("messages.itemeditor.input.extra.recipeIngredients", "&7Shaped: &f#ADD W:OAK_PLANKS &7(letter:item)\n&7Shapeless: &f#ADD DIAMOND:5 &7(item:amount)\n&7Use a custom item's ItemID instead of a material if needed.\n&7Also: &f#SET <n> <entry>&7, &f#REMOVE <n>&7, &f#CLEAR");
               getFileConfig("messages").addDefault("messages.itemeditor.input.extra.color", "&7Enter &fR,G,B &7(0-255) or a hex like &f#FF8800&7, or &fremove&7. Leather armor only.");
               getFileConfig("messages").addDefault("messages.itemeditor.input.extra.bookTitle", "&7Enter the title, or &fremove&7. Written books only.");
               getFileConfig("messages").addDefault("messages.itemeditor.input.extra.bookAuthor", "&7Enter the author, or &fremove&7. Written books only.");
@@ -363,6 +372,7 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.ban.kick", "&cYou have been temporarily banned for %duration%.\nReason: %reason%\nExpires: %expires%");
               getFileConfig("messages").addDefault("messages.ban.temporary.success", "&aTemporarily banned %player% for %duration%. Reason: %reason%");
               getFileConfig("messages").addDefault("messages.lootTable.exists", "&7This block has loot table &e%table%");
+              getFileConfig("messages").addDefault("messages.lootTable.xpReceived", "&aYou received &e%amount% XP&a!");
 
               // ======================================================================
               // EDITOR COMMAND
@@ -505,11 +515,13 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.quest.missingItems", "&cYou don't have the required items.");
               getFileConfig("messages").addDefault("messages.quest.noLongerHaveItems", "&cYou no longer have the required items.");
               getFileConfig("messages").addDefault("messages.quest.levelRequired", "&cYou need to be at least Player Level &6%required%&c to take this quest.");
+              getFileConfig("messages").addDefault("messages.quest.prerequisiteRequired", "&cYou need to complete &e%quest% &cfirst to start this quest.");
               getFileConfig("messages").addDefault("messages.quest.levelRequirementMessages", List.of(
                 "&cYou need to be at least Player Level &6%required%&c to take this quest.",
                 "&7Your current Player Level is &e%playerLevel%&7; this quest requires &6%required%&7."
               ));
               getFileConfig("messages").addDefault("messages.quest.rewardMoney", "&aYou have received %amount% coin!");
+             getFileConfig("messages").addDefault("messages.quest.rewardXP", "&aYou received &e%amount% XP&a!");
 
               // ======================================================================
               // ACHIEVEMENTS MESSAGES
@@ -689,6 +701,14 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.enchantmentEditor.level.invalidNumber", "&cInvalid level number!");
               getFileConfig("messages").addDefault("messages.enchantmentEditor.level.removeFormat", "&cFormat: <level> <property>");
               getFileConfig("messages").addDefault("messages.enchantmentEditor.level.removed", "&aRemoved level %level% property %property%");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.input.potionEffectPrompt", "&7Enter <level> <effect> <durationTicks> <amplifier> <chance>; use <level> none to clear.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.potionEffect.format", "&cFormat: <level> <effect> <durationTicks> <amplifier> <chance>; use <level> none to clear.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.potionEffect.example", "&7Example: 1 POISON 100 0 0.25");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.potionEffect.invalidLevel", "&cLevel must be between 1 and %max%.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.potionEffect.invalidValue", "&cInvalid duration, amplifier, chance, or effect key.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.potionEffect.unknown", "&cUnknown potion effect type: %effect%.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.potionEffect.updated", "&aPotion effect %effect% configured for level %level%.");
+              getFileConfig("messages").addDefault("messages.enchantmentEditor.potionEffect.removed", "&aPotion effect removed for level %level%.");
               getFileConfig("messages").addDefault("messages.enchantmentEditor.delete.confirm", "&cAre you sure you want to delete enchantment '%id%'?");
               getFileConfig("messages").addDefault("messages.enchantmentEditor.delete.hint", "&7Type &ayes &7to confirm.");
               getFileConfig("messages").addDefault("messages.enchantmentEditor.delete.success", "&aEnchantment '%id%' deleted!");
@@ -720,6 +740,7 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.questEditor.fileNotFound", "&cQuests file not found!");
               getFileConfig("messages").addDefault("messages.questEditor.notFound", "&cQuest not found!");
               getFileConfig("messages").addDefault("messages.questEditor.invalidNumber", "&cInvalid number!");
+              getFileConfig("messages").addDefault("messages.questEditor.invalidPrerequisite", "&cNo quest exists with ID '%quest%'.");
               getFileConfig("messages").addDefault("messages.questEditor.stepNotFound", "&cStep %step% does not exist. Total steps: %amount%");
               getFileConfig("messages").addDefault("messages.questEditor.invalidStepType", "&cUse 'kill', 'get', or 'talkToNPC'!");
               getFileConfig("messages").addDefault("messages.questEditor.create.npcPrompt", "&7Enter the NPC name that will offer this quest (no dots):");
@@ -756,6 +777,7 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.questEditor.input.npcPrompt", "&7Enter the NPC name (no dots):");
               getFileConfig("messages").addDefault("messages.questEditor.input.orderPrompt", "&7Enter the order number (0 = file order):");
               getFileConfig("messages").addDefault("messages.questEditor.input.minLevelPrompt", "&7Enter the minimum level (0 = no requirement):");
+              getFileConfig("messages").addDefault("messages.questEditor.input.requiresQuestPrompt", "&7Enter the prerequisite quest ID, or 'none' to remove:");
               getFileConfig("messages").addDefault("messages.questEditor.input.questLocationPrompt", "&7Enter location: world x y z");
               getFileConfig("messages").addDefault("messages.questEditor.input.stepTypePrompt", "&7Enter step type: kill, get, or talkToNPC:");
               getFileConfig("messages").addDefault("messages.questEditor.input.valuePrompt", "&7Enter the required value (amount):");
@@ -764,7 +786,7 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.questEditor.input.stepNpcPrompt", "&7Enter the NPC name:");
               getFileConfig("messages").addDefault("messages.questEditor.input.stepLocationPrompt", "&7Enter location: world x y z (or 'remove'):");
               getFileConfig("messages").addDefault("messages.questEditor.input.rewardsPrompt", "Enter #ADD <reward>, #REMOVE <n>, #SET <n> <reward>, or #CLEAR");
-              getFileConfig("messages").addDefault("messages.questEditor.input.rewardsFormat", "Enter rewards as ID:amount (e.g. DIAMOND:5, money:100)");
+              getFileConfig("messages").addDefault("messages.questEditor.input.rewardsFormat", "Enter rewards as ID:amount (e.g. DIAMOND:5, money:100, xp:250)");
               getFileConfig("messages").addDefault("messages.questEditor.input.dialoguePrompt", "Enter #ADD <line>, #REMOVE <n>, #SET <n> <line>, or #CLEAR");
               getFileConfig("messages").addDefault("messages.questEditor.input.dialogueFormat", "Dialogue lines with color codes (e.g. &e[NPC] &fHello!)");
               getFileConfig("messages").addDefault("messages.questEditor.input.removeItemsPrompt", "Enter #ADD <ID:amount>, #REMOVE <n>, #SET <n> <ID:amount>, or #CLEAR");
@@ -794,6 +816,7 @@ public class yamlManager {
               getFileConfig("messages").addDefault("messages.configMenu.display.titleUpdated", "&aSidebar title updated!");
               getFileConfig("messages").addDefault("messages.configMenu.items.unbreakableToggle", "&aUnbreakable items %state%!");
               getFileConfig("messages").addDefault("messages.configMenu.items.removeRecipesToggle", "&aRemove default recipes %state%!");
+              getFileConfig("messages").addDefault("messages.configMenu.items.vanillaItemsToggle", "&aVanilla item removal %state%!");
               getFileConfig("messages").addDefault("messages.configMenu.items.vanillaSpawningToggle", "&aVanilla mob spawning %state%!");
               getFileConfig("messages").addDefault("messages.configMenu.items.vanillaAdvancementsToggle", "&aRemove vanilla advancements %state%!");
               getFileConfig("messages").addDefault("messages.configMenu.items.backgroundPrompt", "&7Enter the background material name (e.g., GRAY_STAINED_GLASS_PANE):");
@@ -826,6 +849,7 @@ public class yamlManager {
               cfg.addDefault("food.removeHunger", true);
               cfg.addDefault("mobs.removeAllVanillaSpawning", true);
               cfg.addDefault("items.removeDefaultRecipes", true);
+              cfg.addDefault("items.removeAllVanillaItems", false);
 
               // Auto-moderation
               cfg.setComments("autoMod", List.of(
@@ -938,6 +962,10 @@ public class yamlManager {
               // ======================================================================
               cfg.addDefault("quests.npc.ask-before-start", false);
               cfg.addDefault("quests.npc.talk.delay", 40);
+              cfg.setComments("quests.waypoints", List.of(
+                "Where selected quest coordinates are displayed: locator_bar, betterhud, or disabled"
+              ));
+              cfg.addDefault("quests.waypoints.mode", "locator_bar");
 
               // ======================================================================
               // BANK — death tax on carried coins
@@ -1151,6 +1179,7 @@ public class yamlManager {
               getFileConfig("itemDB").addDefault("woodenSword.lore", List.of("Just a sword"));
               getFileConfig("itemDB").addDefault("woodenSword.customModelData", 1);
               getFileConfig("itemDB").addDefault("woodenSword.enchantments", List.of("mending:1", "fire_aspect:10"));
+              getFileConfig("itemDB").addDefault("woodenSword.customEnchantments", List.of());
               getFileConfig("itemDB").addDefault("woodenSword.AttackDamage", 10);
               getFileConfig("itemDB").addDefault("woodenSword.MinLevel", 2);
               getFileConfig("itemDB").addDefault("woodenSword.hide", List.of("ENCHANTS", "ATTRIBUTES", "DYE", "PLACED_ON", "DESTROYS", "ARMOR_TRIM"));
@@ -2245,6 +2274,7 @@ public class yamlManager {
 
   public List<ItemStack> getCustomItems() {
     List<ItemStack> items = new ArrayList<>();
+    CustomItemRecipeUnlocks.clear();
 
     List<YamlConfiguration> itemDB =
       DBFileConfiguration.get("itemDB");
@@ -2309,6 +2339,14 @@ public class yamlManager {
       return null;
     }
 
+    return createItem(name, itemFile, true);
+  }
+
+  private static ItemStack createItem(
+    String name,
+    YamlConfiguration itemFile,
+    boolean registerRecipe
+  ) {
     String itemTypeName = itemFile.getString(name + ".itemType");
     Material material = itemTypeName == null
       ? null
@@ -2354,11 +2392,16 @@ public class yamlManager {
     applyNameAndModelData(name, itemFile, meta);
     applyEnchantments(name, itemFile, meta);
     applyHideFlags(name, itemFile, meta);
+    applyEnchantmentGlintOverride(name, itemFile, meta);
     applyRarity(name, itemFile, lore);
     applySpecialMeta(name, itemFile, item, meta);
 
     meta.lore(lore.isEmpty() ? null : MM(lore));
     item.setItemMeta(meta);
+    CustomEnchantments.applyConfiguredEnchantments(item, itemFile.getStringList(name + ".customEnchantments"));
+    if (itemFile.get(name + ".AttackDamage") != null) {
+      removeBaseAttackDamageModifier(item);
+    }
 
     String permission = itemFile.getString(
       name + ".recipe.permission"
@@ -2380,7 +2423,7 @@ public class yamlManager {
 
     // Register the recipe separately from checking whether this
     // particular ItemStack happens to have recipes associated with it.
-    if (itemFile.contains(name + ".recipe.type")) {
+    if (registerRecipe && itemFile.contains(name + ".recipe.type")) {
       addRecipe(name, itemFile, item);
     }
 
@@ -2392,13 +2435,6 @@ public class yamlManager {
     YamlConfiguration file,
     ItemStack item
   ) {
-    NamespacedKey key = new NamespacedKey(RPGCraft.getPlugin(), name);
-
-    // Do not register the same recipe twice.
-    if (Bukkit.getRecipe(key) != null) {
-      return;
-    }
-
     String type = file.getString(name + ".recipe.type", "")
       .toLowerCase(java.util.Locale.ROOT);
 
@@ -2406,9 +2442,265 @@ public class yamlManager {
       return;
     }
 
-    // Keep your existing shaped/shapeless recipe construction here.
-    // Validate the shape and every material before registering it.
+    try {
+      NamespacedKey key = new NamespacedKey(RPGCraft.getPlugin(), name);
+
+      // Do not register the same recipe twice.
+      org.bukkit.inventory.Recipe existingRecipe = Bukkit.getRecipe(key);
+      if (existingRecipe != null) {
+        CustomItemRecipeUnlocks.register(existingRecipe);
+        return;
+      }
+
+      boolean registered = switch (type) {
+        case "shaped" -> addShapedRecipe(name, file, item, key);
+        case "shapeless" -> addShapelessRecipe(name, file, item, key);
+        default -> {
+          Bukkit.getLogger().warning(
+            "Unknown recipe type '" + type + "' for custom item '" + name + "'."
+          );
+          yield false;
+        }
+      };
+
+      if (!registered) {
+        Bukkit.getLogger().warning(
+          "Recipe for custom item '" + name + "' was not registered."
+        );
+        return;
+      }
+    } catch (IllegalArgumentException | IllegalStateException exception) {
+      Bukkit.getLogger().warning(
+        "Could not register recipe for custom item '" + name + "': "
+          + exception.getMessage()
+      );
+    }
   }
+
+  private static boolean addShapedRecipe(
+    String name,
+    YamlConfiguration file,
+    ItemStack item,
+    NamespacedKey key
+  ) {
+    List<String> shape = file.getStringList(name + ".recipe.shape");
+    if (!isValidRecipeShape(shape)) {
+      Bukkit.getLogger().warning(
+        "Invalid shaped recipe pattern for custom item '" + name + "'."
+      );
+      return false;
+    }
+
+    Set<Character> usedSymbols = new HashSet<>();
+    for (String row : shape) {
+      for (char symbol : row.toCharArray()) {
+        if (!Character.isWhitespace(symbol)) usedSymbols.add(symbol);
+      }
+    }
+
+    Map<Character, RecipeChoice> ingredients = new HashMap<>();
+    for (String entry : file.getStringList(name + ".recipe.ingredients")) {
+      String[] parts = entry.split(":", 2);
+      if (parts.length != 2 || parts[0].trim().length() != 1) {
+        Bukkit.getLogger().warning(
+          "Invalid shaped ingredient '" + entry + "' for custom item '" + name + "'."
+        );
+        return false;
+      }
+
+      char symbol = parts[0].trim().charAt(0);
+      if (Character.isWhitespace(symbol) || symbol == '_'
+        || !usedSymbols.contains(symbol) || ingredients.containsKey(symbol)) {
+        Bukkit.getLogger().warning(
+          "Invalid shaped ingredient symbol in '" + entry
+            + "' for custom item '" + name + "'."
+        );
+        return false;
+      }
+
+      RecipeChoice choice = getRecipeChoice(name, parts[1].trim());
+      if (choice == null) return false;
+      ingredients.put(symbol, choice);
+    }
+
+    if (!ingredients.keySet().containsAll(usedSymbols)) {
+      Bukkit.getLogger().warning(
+        "Missing shaped recipe ingredients for custom item '" + name + "'."
+      );
+      return false;
+    }
+
+    ShapedRecipe recipe = new ShapedRecipe(key, item);
+    recipe.shape(shape.toArray(String[]::new));
+    ingredients.forEach(recipe::setIngredient);
+    boolean registered = Bukkit.addRecipe(recipe);
+    if (registered) CustomItemRecipeUnlocks.register(recipe);
+    return registered;
+  }
+
+  private static boolean addShapelessRecipe(
+    String name,
+    YamlConfiguration file,
+    ItemStack item,
+    NamespacedKey key
+  ) {
+    List<String> entries = file.getStringList(name + ".recipe.ingredients");
+    if (entries.isEmpty()) {
+      Bukkit.getLogger().warning(
+        "Shapeless recipe for custom item '" + name + "' has no ingredients."
+      );
+      return false;
+    }
+
+    ShapelessRecipe recipe = new ShapelessRecipe(key, item);
+    int totalIngredients = 0;
+    for (String entry : entries) {
+      int separator = entry.lastIndexOf(':');
+      if (separator <= 0 || separator == entry.length() - 1) {
+        Bukkit.getLogger().warning(
+          "Invalid shapeless ingredient '" + entry + "' for custom item '" + name + "'."
+        );
+        return false;
+      }
+
+      String itemReference = entry.substring(0, separator).trim();
+      int amount;
+      try {
+        amount = Integer.parseInt(entry.substring(separator + 1).trim());
+      } catch (NumberFormatException exception) {
+        Bukkit.getLogger().warning(
+          "Invalid shapeless ingredient amount in '" + entry
+            + "' for custom item '" + name + "'."
+        );
+        return false;
+      }
+
+      if (amount < 1 || amount > 9 || totalIngredients + amount > 9) {
+        Bukkit.getLogger().warning(
+          "Shapeless recipe for custom item '" + name
+            + "' must use between 1 and 9 ingredient slots."
+        );
+        return false;
+      }
+
+      RecipeChoice choice = getRecipeChoice(name, itemReference);
+      if (choice == null) return false;
+
+      for (int i = 0; i < amount; i++) {
+        recipe.addIngredient(choice);
+      }
+      totalIngredients += amount;
+    }
+
+    boolean registered = Bukkit.addRecipe(recipe);
+    if (registered) CustomItemRecipeUnlocks.register(recipe);
+    return registered;
+  }
+
+  private static boolean isValidRecipeShape(List<String> shape) {
+    if (shape == null || shape.isEmpty() || shape.size() > 3) return false;
+    String firstRow = shape.getFirst();
+    if (firstRow == null) return false;
+    int width = firstRow.length();
+    if (width < 1 || width > 3) return false;
+
+    boolean hasIngredient = false;
+    for (String row : shape) {
+      if (row == null || row.length() != width) return false;
+      for (char symbol : row.toCharArray()) {
+        if (!Character.isWhitespace(symbol)) hasIngredient = true;
+      }
+    }
+    return hasIngredient;
+  }
+
+  private static RecipeChoice getRecipeChoice(String owner, String itemReference) {
+    RecipeIngredientDefinition ingredient = resolveRecipeIngredient(
+      itemReference,
+      DBFileConfiguration.get("itemDB")
+    );
+    if (ingredient == null) {
+      Bukkit.getLogger().warning(
+        "Unknown recipe ingredient '" + itemReference
+          + "' for custom item '" + owner + "'."
+      );
+      return null;
+    }
+
+    if (ingredient.customItem() != null) {
+      CustomItemDefinition customItem = ingredient.customItem();
+      ItemStack customStack = createItem(
+        customItem.name(), customItem.file(), false
+      );
+      if (customStack == null) {
+        Bukkit.getLogger().warning(
+          "Could not load custom recipe ingredient '" + itemReference
+            + "' for custom item '" + owner + "'."
+        );
+        return null;
+      }
+      return new RecipeChoice.ExactChoice(customStack);
+    }
+
+    return new RecipeChoice.MaterialChoice(ingredient.material());
+  }
+
+  static RecipeIngredientDefinition resolveRecipeIngredient(
+    String reference,
+    List<YamlConfiguration> itemFiles
+  ) {
+    CustomItemDefinition customItem = findCustomItemDefinition(itemFiles, reference);
+    if (customItem != null) {
+      return new RecipeIngredientDefinition(null, customItem);
+    }
+
+    if (reference == null || reference.isBlank()) return null;
+    Material material = Material.matchMaterial(reference.trim());
+    if (material == null || !material.isItem()) return null;
+    return new RecipeIngredientDefinition(material, null);
+  }
+
+  public static boolean isCustomItemReference(String reference) {
+    return findCustomItemDefinition(
+      DBFileConfiguration.get("itemDB"), reference
+    ) != null;
+  }
+
+  private static CustomItemDefinition findCustomItemDefinition(
+    List<YamlConfiguration> itemFiles,
+    String reference
+  ) {
+    if (itemFiles == null || reference == null || reference.isBlank()) return null;
+    String normalized = reference.trim();
+
+    for (YamlConfiguration file : itemFiles) {
+      if (file == null) continue;
+      for (String name : file.getKeys(false)) {
+        if (file.contains(name + ".ItemID")
+          && normalized.equalsIgnoreCase(file.getString(name + ".ItemID", "").trim())) {
+          return new CustomItemDefinition(name, file);
+        }
+      }
+    }
+
+    for (YamlConfiguration file : itemFiles) {
+      if (file == null) continue;
+      for (String name : file.getKeys(false)) {
+        if (file.contains(name + ".ItemID") && normalized.equalsIgnoreCase(name)) {
+          return new CustomItemDefinition(name, file);
+        }
+      }
+    }
+
+    return null;
+  }
+
+  static record CustomItemDefinition(String name, YamlConfiguration file) {}
+
+  static record RecipeIngredientDefinition(
+    Material material,
+    CustomItemDefinition customItem
+  ) {}
 
 
   /**
@@ -2460,6 +2752,36 @@ public class yamlManager {
     }
 
     return count;
+  }
+
+  private static void removeBaseAttackDamageModifier(ItemStack item) {
+    ItemAttributeModifiers modifiers = item.getData(DataComponentTypes.ATTRIBUTE_MODIFIERS);
+    Collection<ItemAttributeModifiers.Entry> entries = modifiers == null
+      ? List.of()
+      : modifiers.modifiers();
+    ItemAttributeModifiers.Builder replacement = ItemAttributeModifiers.itemAttributes();
+
+    for (ItemAttributeModifiers.Entry entry : withoutAttackDamageModifiers(
+      entries,
+      modifier -> modifier.attribute().getKey().toString()
+    )) {
+      replacement.addModifier(entry.attribute(), entry.modifier(), entry.getGroup(), entry.display());
+    }
+
+    item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, replacement);
+  }
+
+  static <T> List<T> withoutAttackDamageModifiers(
+    Collection<T> modifiers,
+    Function<T, String> attributeKey
+  ) {
+    if (modifiers == null || modifiers.isEmpty()) {
+      return List.of();
+    }
+
+    return modifiers.stream()
+      .filter(modifier -> !"minecraft:attack_damage".equals(attributeKey.apply(modifier)))
+      .toList();
   }
 
   private static void applyNameAndModelData(
@@ -2554,6 +2876,17 @@ public class yamlManager {
             + "' on custom item '" + name + "'."
         );
       }
+    }
+  }
+
+  private static void applyEnchantmentGlintOverride(
+    String name,
+    YamlConfiguration file,
+    ItemMeta meta
+  ) {
+    String path = name + ".enchantmentGlintOverride";
+    if (file.contains(path)) {
+      meta.setEnchantmentGlintOverride(file.getBoolean(path));
     }
   }
 

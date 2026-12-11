@@ -152,7 +152,7 @@ public class Sidebar implements Runnable, Listener {
     }
 
     // Use the existing placeholder system for %money%, %rankPrefix%, %currentHealth%, %maxHealth%, %currentMana%, %maxMana%, etc.
-    text = setPlaceholders(text, false, p);
+    text = setPlaceholders(text, true, p);
 
     // Handle legacy aliases for backwards compatibility with old config format
     if (coins != null) text = text.replace("%coins%", coins);

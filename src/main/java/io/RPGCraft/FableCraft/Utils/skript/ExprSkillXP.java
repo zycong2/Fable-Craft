@@ -1,8 +1,6 @@
 package io.RPGCraft.FableCraft.Utils.skript;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Expression;
-import ch.njol.skript.lang.ExpressionType;
 import ch.njol.skript.lang.SkriptParser;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
@@ -15,15 +13,6 @@ import org.bukkit.event.Event;
  * Usage: player's skill XP "mining" / the player's skill XP "combat"
  */
 public class ExprSkillXP extends SimpleExpression<Number> {
-
-  static {
-    Skript.registerExpression(
-      ExprSkillXP.class,
-      Number.class,
-      ExpressionType.SIMPLE,
-      "(player's skill XP|the player's skill XP) %string%"
-    );
-  }
 
   private Expression<Player> player;
   private Expression<String> skillName;
@@ -53,6 +42,7 @@ public class ExprSkillXP extends SimpleExpression<Number> {
     return "player's skill XP " + skillName.toString(event, debug);
   }
 
+  @SuppressWarnings("unchecked")
   @Override
   public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, SkriptParser.ParseResult parseResult) {
     if (expressions.length > 0) {

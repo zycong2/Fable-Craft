@@ -25,6 +25,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -469,8 +470,10 @@ public class mobs implements CommandInterface, Listener {
 
     String lootTable = PDCHelper.getEntityPDC("lootTable", le);
     if (lootTable != null) {
+      lootTableHelper.LootTableDrops drops = lootTableHelper.getLootTableDrops(lootTable);
       event.getDrops().clear();
-      event.getDrops().addAll(lootTableHelper.getLootTable(lootTable));
+      event.getDrops().addAll(drops.items());
+      event.setDroppedExp(event.getDroppedExp() + drops.xp());
     }
 
     customMobs.remove(le);
@@ -494,6 +497,36 @@ public class mobs implements CommandInterface, Listener {
     AttributeInstance max = le.getAttribute(Attribute.MAX_HEALTH);
     double maxHp = max != null ? max.getValue() : 20;
     bar.setProgress(Math.max(0, Math.min(1, (le.getHealth() - event.getFinalDamage()) / maxHp)));
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  void repairLethalSweep(EntityDamageByEntityEvent event) {
+    if (!(event.getEntity() instanceof LivingEntity victim) || victim instanceof Player
+      || !isLethalSweepDamage(event.getCause(), victim.getHealth(), event.getFinalDamage())) return;
+
+    Entity damager = event.getDamager();
+    Bukkit.getScheduler().runTask(RPGCraft.getPlugin(), () -> {
+      if (!needsSweepDeathRepair(victim.isValid(), victim.isDead(), victim.getHealth())) return;
+
+      AttributeInstance maxHealth = victim.getAttribute(Attribute.MAX_HEALTH);
+      double lethalDamage = maxHealth != null ? maxHealth.getValue() + 1 : 21;
+      victim.setHealth(1);
+      if (damager.isValid()) {
+        victim.damage(lethalDamage, damager);
+      } else {
+        victim.damage(lethalDamage);
+      }
+    });
+  }
+
+  static boolean isLethalSweepDamage(EntityDamageEvent.DamageCause cause, double health, double finalDamage) {
+    return cause == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK
+      && Double.isFinite(health) && health > 0
+      && Double.isFinite(finalDamage) && finalDamage >= health;
+  }
+
+  static boolean needsSweepDeathRepair(boolean valid, boolean dead, double health) {
+    return valid && !dead && health <= 0;
   }
 
   @EventHandler

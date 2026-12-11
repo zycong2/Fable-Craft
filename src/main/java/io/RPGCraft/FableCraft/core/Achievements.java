@@ -686,6 +686,18 @@ public class Achievements implements Listener {
   // GUI — Achievement Editor: browse trees, create/edit/delete achievements
   // ------------------------------------------------------------------
 
+  private static final int TREE_PAGE_SIZE = 27;
+  private static final int CHILD_PAGE_SIZE = 44;
+
+  static int getPageCount(int itemCount, int pageSize) {
+    if (pageSize <= 0) throw new IllegalArgumentException("Page size must be positive");
+    return Math.max(1, (itemCount + pageSize - 1) / pageSize);
+  }
+
+  static void createTreeRoot(YamlConfiguration config, String treeName) {
+    config.createSection("trees." + treeName + ".root");
+  }
+
   /**
    * Main entry point — shows the list of trees (tabs) in the advancements config.
    */
@@ -705,59 +717,65 @@ public class Achievements implements Listener {
    * List all trees (tabs). Each tree is clickable to view its achievements.
    */
   private static void openTreesList(Player p) {
+    openTreesList(p, 0);
+  }
+
+  private static void openTreesList(Player p, int requestedPage) {
     GUI gui = new GUI("&6&lAchievement Trees", GUI.Rows.FOUR).requirePermission(EDIT_PERMISSION);
     YamlConfiguration advConfig = yamlManager.getInstance().getFileConfig("advancements");
     ConfigurationSection treesSection = advConfig.getConfigurationSection("trees");
+    List<String> treeNames = treesSection == null
+      ? new ArrayList<>() : new ArrayList<>(treesSection.getKeys(false));
+    int pageCount = getPageCount(treeNames.size(), TREE_PAGE_SIZE);
+    int page = Math.max(0, Math.min(requestedPage, pageCount - 1));
+    int start = page * TREE_PAGE_SIZE;
+    int end = Math.min(start + TREE_PAGE_SIZE, treeNames.size());
 
-    int slot = 0;
-    if (treesSection != null) {
-      for (String treeName : treesSection.getKeys(false)) {
-        ConfigurationSection treeSection = treesSection.getConfigurationSection(treeName);
-        int childCount = 0;
-        if (treeSection != null) {
-          ConfigurationSection children = treeSection.getConfigurationSection("children");
-          if (children != null) childCount = children.getKeys(false).size();
-        }
-        // Count configured achievements in this tree (root + children)
-        ConfigurationSection root = treeSection != null
-          ? treeSection.getConfigurationSection("root") : null;
-        int total = (root != null && root.contains("id") ? 1 : 0) + childCount;
+    for (int index = start; index < end; index++) {
+      String treeName = treeNames.get(index);
+      ConfigurationSection treeSection = treesSection.getConfigurationSection(treeName);
+      ConfigurationSection children = treeSection != null
+        ? treeSection.getConfigurationSection("children") : null;
+      int childCount = children != null ? children.getKeys(false).size() : 0;
+      ConfigurationSection root = treeSection != null
+        ? treeSection.getConfigurationSection("root") : null;
+      int total = (root != null && root.contains("id") ? 1 : 0) + childCount;
+      int slot = index - start;
 
-        gui.setItem(slot, new GUIItem(Material.BOOKSHELF)
-          .name("&e&l" + capitalize(treeName))
-          .lore("&7Tree: &f" + treeName,
-                "&7Achievements: &f" + total,
-                "",
-                "&eLeft-click to edit",
-                "&cRight-click to delete tree")
-          .clickEvent(ctx -> {
-            if (ctx.isRightClick()) {
-              p.closeInventory();
-              yamlGetter.sendMessage(p, "messages.achievement.delete.confirm",
-                "&7Enter 'confirm' to delete the &e%tree% &7tree:", Map.of("tree", treeName));
-              ChatInputManager.waitForNextMessage(p, EDIT_PERMISSION, (pl, msg) -> {
-                String plain = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase();
-                if (plain.equals("confirm")) {
-                  yamlManager.getInstance().setEditing(true);
-                  advConfig.set("trees." + treeName, null);
-                  yamlManager.getInstance().saveData();
-                  reloadAdvancements();
-                  yamlGetter.sendMessage(pl, "messages.achievement.delete.success",
-                    "&aDeleted tree &e%tree% &a!", Map.of("tree", treeName));
-                } else {
-                  yamlGetter.sendMessage(pl, "messages.achievement.delete.cancelled", "&cDeletion cancelled.");
-                }
-              });
-            } else {
-              openTreeEditor(p, treeName);
-            }
-          }));
-        slot++;
-      }
+      gui.setItem(slot, new GUIItem(Material.BOOKSHELF)
+        .name("&e&l" + capitalize(treeName))
+        .lore("&7Tree: &f" + treeName,
+              "&7Achievements: &f" + total,
+              "",
+              "&eLeft-click to edit",
+              "&cRight-click to delete tree")
+        .clickEvent(ctx -> {
+          if (ctx.isRightClick()) {
+            p.closeInventory();
+            yamlGetter.sendMessage(p, "messages.achievement.delete.confirm",
+              "&7Enter 'confirm' to delete the &e%tree% &7tree:", Map.of("tree", treeName));
+            ChatInputManager.waitForNextMessage(p, EDIT_PERMISSION, (pl, msg) -> {
+              String plain = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase();
+              if (plain.equals("confirm")) {
+                yamlManager.getInstance().setEditing(true);
+                advConfig.set("trees." + treeName, null);
+                yamlManager.getInstance().saveData();
+                reloadAdvancements();
+                yamlGetter.sendMessage(pl, "messages.achievement.delete.success",
+                  "&aDeleted tree &e%tree% &a!", Map.of("tree", treeName));
+              } else {
+                yamlGetter.sendMessage(pl, "messages.achievement.delete.cancelled", "&cDeletion cancelled.");
+              }
+              openTreesList(pl, page);
+            });
+          } else {
+            openTreeEditor(p, treeName);
+          }
+        }));
     }
 
     // Create new tree button
-    gui.setItem(slot, new GUIItem(Material.WRITABLE_BOOK)
+    gui.setItem(29, new GUIItem(Material.WRITABLE_BOOK)
       .name("&a&lCreate New Tree")
       .lore("&7Create a new advancement tree (tab)",
             "",
@@ -768,7 +786,7 @@ public class Achievements implements Listener {
           "&7Enter the new tree name (e.g., combat, adventure):");
         ChatInputManager.waitForNextMessage(p, EDIT_PERMISSION, (pl, msg) -> {
           String treeName = io.RPGCraft.FableCraft.RPGCraft.plaintext(msg).toString().trim().toLowerCase();
-          if (treeName.isEmpty() || treeName.contains(" ")) {
+          if (!treeName.matches("[a-z0-9_]+")) {
             yamlGetter.sendMessage(pl, "messages.achievement.tree.invalidName",
               "&cInvalid tree name! Use lowercase letters, numbers, and underscores only.");
             return;
@@ -779,7 +797,7 @@ public class Achievements implements Listener {
             return;
           }
           yamlManager.getInstance().setEditing(true);
-          advConfig.set("trees." + treeName + ".root", new Object());
+          createTreeRoot(advConfig, treeName);
           yamlManager.getInstance().saveData();
           yamlGetter.sendMessage(pl, "messages.achievement.tree.created",
             "&aCreated tree &e%tree% &a! Now add a root achievement.", Map.of("tree", treeName));
@@ -788,7 +806,7 @@ public class Achievements implements Listener {
       }));
 
     // View progress button
-    gui.setItem(slot + 1, new GUIItem(Material.PAPER)
+    gui.setItem(31, new GUIItem(Material.PAPER)
       .name("&b&lView Progress")
       .lore("&7View your achievement progress",
             "",
@@ -796,10 +814,23 @@ public class Achievements implements Listener {
       .clickEvent(ctx -> openViewProgress(p)));
 
     // Close button
-    gui.setItem(31, new GUIItem(Material.BARRIER)
+    gui.setItem(35, new GUIItem(Material.BARRIER)
       .name("&c&lClose")
       .lore("&7Close the editor")
       .clickEvent(ctx -> ctx.player().closeInventory()));
+
+    gui.setItem(30, new GUIItem(Material.MAP)
+      .name("&7Page &f" + (page + 1) + "&7/&f" + pageCount));
+    if (page > 0) {
+      gui.setItem(27, new GUIItem(Material.ARROW)
+        .name("&ePrevious Page")
+        .clickEvent(ctx -> openTreesList(p, page - 1)));
+    }
+    if (page + 1 < pageCount) {
+      gui.setItem(33, new GUIItem(Material.ARROW)
+        .name("&eNext Page")
+        .clickEvent(ctx -> openTreesList(p, page + 1)));
+    }
 
     // Fillers
     for (int i = 0; i < 36; i++) {
@@ -814,14 +845,22 @@ public class Achievements implements Listener {
    * Editor for a specific tree: shows root + children with edit/delete options.
    */
   private static void openTreeEditor(Player p, String treeName) {
+    openTreeEditor(p, treeName, 0);
+  }
+
+  private static void openTreeEditor(Player p, String treeName, int requestedPage) {
     GUI gui = new GUI("&6&lEdit Tree: " + capitalize(treeName), GUI.Rows.SIX).requirePermission(EDIT_PERMISSION);
     YamlConfiguration advConfig = yamlManager.getInstance().getFileConfig("advancements");
     ConfigurationSection treeSection = advConfig.getConfigurationSection("trees." + treeName);
-
+    ConfigurationSection rootSection = treeSection != null ? treeSection.getConfigurationSection("root") : null;
+    ConfigurationSection childrenSection = treeSection != null ? treeSection.getConfigurationSection("children") : null;
+    List<String> childKeys = childrenSection == null
+      ? new ArrayList<>() : new ArrayList<>(childrenSection.getKeys(false));
+    int pageCount = getPageCount(childKeys.size(), CHILD_PAGE_SIZE);
+    int page = Math.max(0, Math.min(requestedPage, pageCount - 1));
     int slot = 0;
 
     // Root achievement
-    ConfigurationSection rootSection = treeSection != null ? treeSection.getConfigurationSection("root") : null;
     if (rootSection != null && rootSection.contains("id")) {
       String id = rootSection.getString("id");
       String name = rootSection.getString("name", "&fUnnamed");
@@ -850,18 +889,18 @@ public class Achievements implements Listener {
                 reloadAdvancements();
                 yamlGetter.sendMessage(pl, "messages.achievement.achievementDelete.success",
                   "&aDeleted achievement &e%id% &a!", Map.of("id", id));
-                openTreeEditor(pl, treeName);
+                openTreeEditor(pl, treeName, page);
               } else {
                 yamlGetter.sendMessage(pl, "messages.achievement.delete.cancelled", "&cDeletion cancelled.");
               }
             });
           } else {
-            openAchievementEdit(p, treeName, "root", id);
+            openAchievementEdit(p, treeName, "root", id, page);
           }
         }));
       slot++;
-    } else if (rootSection != null) {
-      // Root section exists but has no id — prompt to create
+    } else {
+      // Root section is missing or has no id — prompt to create
       gui.setItem(slot, new GUIItem(Material.BARRIER)
         .name("&c&lRoot Not Configured")
         .lore("&7This tree has no root achievement yet.",
@@ -872,10 +911,11 @@ public class Achievements implements Listener {
     }
 
     // Children achievements
-    if (treeSection != null) {
-      ConfigurationSection childrenSection = treeSection.getConfigurationSection("children");
-      if (childrenSection != null) {
-        for (String childKey : childrenSection.getKeys(false)) {
+    int childStart = page * CHILD_PAGE_SIZE;
+    int childEnd = Math.min(childStart + CHILD_PAGE_SIZE, childKeys.size());
+    if (childrenSection != null) {
+        for (int childIndex = childStart; childIndex < childEnd; childIndex++) {
+          String childKey = childKeys.get(childIndex);
           ConfigurationSection childSection = childrenSection.getConfigurationSection(childKey);
           if (childSection == null) continue;
 
@@ -908,27 +948,39 @@ public class Achievements implements Listener {
                     reloadAdvancements();
                     yamlGetter.sendMessage(pl, "messages.achievement.achievementDelete.success",
                       "&aDeleted achievement &e%id% &a!", Map.of("id", id));
-                    openTreeEditor(pl, treeName);
+                    openTreeEditor(pl, treeName, page);
                   } else {
                     yamlGetter.sendMessage(pl, "messages.achievement.delete.cancelled", "&cDeletion cancelled.");
                   }
                 });
               } else {
-                openAchievementEdit(p, treeName, "children." + childKey, id);
+                openAchievementEdit(p, treeName, "children." + childKey, id, page);
               }
             }));
           slot++;
         }
-      }
     }
 
     // Add child achievement button
-    gui.setItem(slot, new GUIItem(Material.WRITABLE_BOOK)
+    gui.setItem(45, new GUIItem(Material.WRITABLE_BOOK)
       .name("&a&lAdd Child Achievement")
       .lore("&7Add a new child achievement to this tree",
             "",
             "&eClick to add")
       .clickEvent(ctx -> openAchievementCreate(p, treeName, "child")));
+
+    gui.setItem(48, new GUIItem(Material.MAP)
+      .name("&7Page &f" + (page + 1) + "&7/&f" + pageCount));
+    if (page > 0) {
+      gui.setItem(47, new GUIItem(Material.ARROW)
+        .name("&ePrevious Page")
+        .clickEvent(ctx -> openTreeEditor(p, treeName, page - 1)));
+    }
+    if (page + 1 < pageCount) {
+      gui.setItem(51, new GUIItem(Material.ARROW)
+        .name("&eNext Page")
+        .clickEvent(ctx -> openTreeEditor(p, treeName, page + 1)));
+    }
 
     // Back button
     gui.setItem(49, new GUIItem(Material.ARROW)
@@ -1103,13 +1155,13 @@ public class Achievements implements Listener {
   /**
    * Edit an existing achievement — shows a property selection menu.
    */
-  private static void openAchievementEdit(Player p, String treeName, String configPath, String id) {
+  private static void openAchievementEdit(Player p, String treeName, String configPath, String id, int treePage) {
     GUI gui = new GUI("&6&lEdit: " + id, GUI.Rows.FOUR).requirePermission(EDIT_PERMISSION);
     YamlConfiguration advConfig = yamlManager.getInstance().getFileConfig("advancements");
     ConfigurationSection section = advConfig.getConfigurationSection("trees." + treeName + "." + configPath);
     if (section == null) {
       yamlGetter.sendMessage(p, "messages.achievement.notFound", "&cAchievement not found!");
-      openTreeEditor(p, treeName);
+      openTreeEditor(p, treeName, treePage);
       return;
     }
 
@@ -1132,7 +1184,7 @@ public class Achievements implements Listener {
           yamlManager.getInstance().saveData();
           reloadAdvancements();
           yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
-          openAchievementEdit(pl, treeName, configPath, id);
+          openAchievementEdit(pl, treeName, configPath, id, treePage);
         });
       }));
 
@@ -1153,7 +1205,7 @@ public class Achievements implements Listener {
           yamlManager.getInstance().saveData();
           reloadAdvancements();
           yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
-          openAchievementEdit(pl, treeName, configPath, id);
+          openAchievementEdit(pl, treeName, configPath, id, treePage);
         });
       }));
 
@@ -1180,7 +1232,7 @@ public class Achievements implements Listener {
           yamlManager.getInstance().saveData();
           reloadAdvancements();
           yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
-          openAchievementEdit(pl, treeName, configPath, id);
+          openAchievementEdit(pl, treeName, configPath, id, treePage);
         });
       }));
 
@@ -1203,7 +1255,7 @@ public class Achievements implements Listener {
             yamlManager.getInstance().saveData();
             reloadAdvancements();
             yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
-            openAchievementEdit(pl, treeName, configPath, id);
+            openAchievementEdit(pl, treeName, configPath, id, treePage);
           } catch (NumberFormatException e) {
             yamlGetter.sendMessage(pl, "messages.achievement.edit.invalidNumber", "&cInvalid number!");
           }
@@ -1233,7 +1285,7 @@ public class Achievements implements Listener {
           yamlManager.getInstance().saveData();
           reloadAdvancements();
           yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
-          openAchievementEdit(pl, treeName, configPath, id);
+          openAchievementEdit(pl, treeName, configPath, id, treePage);
         });
       }));
 
@@ -1256,7 +1308,7 @@ public class Achievements implements Listener {
             yamlManager.getInstance().saveData();
             reloadAdvancements();
             yamlGetter.sendMessage(p, "messages.achievement.edit.backgroundRemoved", "&aBackground removed!");
-            openAchievementEdit(p, treeName, configPath, id);
+            openAchievementEdit(p, treeName, configPath, id, treePage);
           } else {
             p.closeInventory();
             yamlGetter.sendMessage(p, "messages.achievement.edit.prompt", "&7Enter the new %property%:",
@@ -1273,7 +1325,7 @@ public class Achievements implements Listener {
               yamlManager.getInstance().saveData();
               reloadAdvancements();
               yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
-              openAchievementEdit(pl, treeName, configPath, id);
+              openAchievementEdit(pl, treeName, configPath, id, treePage);
             });
           }
         }));
@@ -1298,7 +1350,7 @@ public class Achievements implements Listener {
             yamlManager.getInstance().saveData();
             reloadAdvancements();
             yamlGetter.sendMessage(pl, "messages.achievement.edit.saved", "&aAchievement &e%id% &asaved!", Map.of("id", id));
-            openAchievementEdit(pl, treeName, configPath, id);
+            openAchievementEdit(pl, treeName, configPath, id, treePage);
           });
         }));
     }
@@ -1319,7 +1371,7 @@ public class Achievements implements Listener {
             "&fmoney &8- &7When player has X coins",
             "",
             "&eClick to manage triggers")
-      .clickEvent(ctx -> openTriggersEditor(p, treeName, configPath, id)));
+      .clickEvent(ctx -> openTriggersEditor(p, treeName, configPath, id, treePage)));
 
     // ID (read-only, can't change without breaking references)
     gui.setItem(10, new GUIItem(Material.MAP)
@@ -1333,7 +1385,7 @@ public class Achievements implements Listener {
     gui.setItem(30, new GUIItem(Material.ARROW)
       .name("&e&lBack")
       .lore("&7Return to tree editor")
-      .clickEvent(ctx -> openTreeEditor(p, treeName)));
+      .clickEvent(ctx -> openTreeEditor(p, treeName, treePage)));
 
     // Close button
     gui.setItem(34, new GUIItem(Material.BARRIER)
@@ -1357,7 +1409,7 @@ public class Achievements implements Listener {
   /**
    * Shows the list of configured triggers for an achievement.
    */
-  private static void openTriggersEditor(Player p, String treeName, String configPath, String id) {
+  private static void openTriggersEditor(Player p, String treeName, String configPath, String id, int treePage) {
     GUI gui = new GUI("&d&lTrigger Events: " + id, GUI.Rows.FOUR).requirePermission(EDIT_PERMISSION);
     YamlConfiguration advConfig = yamlManager.getInstance().getFileConfig("advancements");
     String base = "trees." + treeName + "." + configPath + ".triggers";
@@ -1387,7 +1439,7 @@ public class Achievements implements Listener {
               yamlManager.getInstance().saveData();
               yamlGetter.sendMessage(p, "messages.achievement.triggers.deleted",
                 "&aTrigger &e%type% &edeleted!", Map.of("type", type));
-              openTriggersEditor(p, treeName, configPath, id);
+              openTriggersEditor(p, treeName, configPath, id, treePage);
             } else {
               // Edit count
               p.closeInventory();
@@ -1405,7 +1457,7 @@ public class Achievements implements Listener {
                   yamlManager.getInstance().saveData();
                   yamlGetter.sendMessage(pl, "messages.achievement.triggers.updated",
                     "&aTrigger &e%type% &aupdated to count %count%!", Map.of("type", type, "count", newCount));
-                  openTriggersEditor(pl, treeName, configPath, id);
+                  openTriggersEditor(pl, treeName, configPath, id, treePage);
                 } catch (NumberFormatException e) {
                   yamlGetter.sendMessage(pl, "messages.achievement.triggers.invalidNumber", "&cInvalid number!");
                 }
@@ -1459,7 +1511,7 @@ public class Achievements implements Listener {
               reloadAdvancements();
               yamlGetter.sendMessage(player, "messages.achievement.triggers.added",
                 "&aTrigger &e%type% &aadded with count %count%!", Map.of("type", type, "count", count));
-              openTriggersEditor(player, treeName, configPath, id);
+              openTriggersEditor(player, treeName, configPath, id, treePage);
             } catch (NumberFormatException e) {
               yamlGetter.sendMessage(player, "messages.achievement.triggers.invalidNumber", "&cInvalid number!");
             }
@@ -1471,7 +1523,7 @@ public class Achievements implements Listener {
     gui.setItem(30, new GUIItem(Material.ARROW)
       .name("&e&lBack")
       .lore("&7Return to achievement editor")
-      .clickEvent(ctx -> openAchievementEdit(p, treeName, configPath, id)));
+      .clickEvent(ctx -> openAchievementEdit(p, treeName, configPath, id, treePage)));
 
     // Close button
     gui.setItem(34, new GUIItem(Material.BARRIER)

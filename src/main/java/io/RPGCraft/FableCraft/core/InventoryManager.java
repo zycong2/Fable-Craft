@@ -46,6 +46,7 @@ public class InventoryManager implements Listener {
     ItemStack[] data = getStorage(p);
 
     GUI gui = new GUI("&6&lPersonal Storage", GUI.Rows.SIX);
+    gui.canBeModified();
 
     // Fill storage slots (54 slots = 6 rows)
     for (int i = 0; i < data.length; i++) {

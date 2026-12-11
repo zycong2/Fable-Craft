@@ -1,6 +1,5 @@
 package io.RPGCraft.FableCraft.Utils.skript;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser;
@@ -15,13 +14,6 @@ import org.bukkit.event.Event;
  */
 public class EffRemoveCoins extends Effect {
 
-  static {
-    Skript.registerEffect(
-      EffRemoveCoins.class,
-      "remove %number% from (player's coins|the player's money)"
-    );
-  }
-
   private Expression<Player> player;
   private Expression<Number> amount;
 
@@ -33,6 +25,7 @@ public class EffRemoveCoins extends Effect {
     moneyManager.subtractMoney(p, amt.intValue());
   }
 
+  @SuppressWarnings("unchecked")
   @Override
   public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, SkriptParser.ParseResult parseResult) {
     if (expressions.length > 0) {

@@ -257,20 +257,21 @@ public final class SkillProgression implements Listener {
         "display.levelup.sound.type", "ENTITY_PLAYER_LEVELUP"
       );
 
-      try {
+      Sound sound = BukkitRegistryLookup.sound(soundName);
+      if (sound == null) {
+        Bukkit.getLogger().warning(
+          "Invalid skill level-up sound: " + soundName
+        );
+      } else {
         player.playSound(
           player.getLocation(),
-          Sound.valueOf(soundName.toUpperCase()),
+          sound,
           (float) config.getDouble(
             "display.levelup.sound.volume", 1.0
           ),
           (float) config.getDouble(
             "display.levelup.sound.pitch", 1.0
           )
-        );
-      } catch (IllegalArgumentException exception) {
-        Bukkit.getLogger().warning(
-          "Invalid skill level-up sound: " + soundName
         );
       }
     }
@@ -357,10 +358,7 @@ public final class SkillProgression implements Listener {
   }
 
   private static String format(double value) {
-    if (value == Math.rint(value)) {
-      return String.valueOf((long) value);
-    }
-    return String.valueOf(value);
+    return NumberUtils.formatDecimal(value);
   }
 
   private static BossBar.Color parseColor(String value) {
@@ -492,6 +490,13 @@ public final class SkillProgression implements Listener {
     YamlConfiguration config = findSkillConfig("combat");
     if (config == null) return;
 
+    Object npcCombatXP = getNPCPDC("combatXP", event.getEntity());
+    if (npcCombatXP != null) {
+      double npcXP = parseCombatXP(npcCombatXP);
+      if (npcXP > 0) addXP(killer, "combat", npcXP);
+      return;
+    }
+
     // Your mobs class stores the custom mob ID in entity PDC.
     String customMobId = getEntityPDC(
       "type", event.getEntity()
@@ -500,30 +505,61 @@ public final class SkillProgression implements Listener {
     double xp;
 
     if (customMobId != null && !customMobId.isBlank()) {
-      // Custom mob, for example "spider".
-      String path =
-        "xp-gains.combat.custom-mobs." + customMobId;
-
-      // Custom mobs must have their own configured reward.
-      if (!config.contains(path)) return;
-
-      xp = config.getDouble(path, 0);
+      xp = getConfiguredCombatXP(config, "custom-mobs", customMobId);
     } else {
       // Ordinary Minecraft mob, for example "ZOMBIE".
       EntityType type = event.getEntity().getType();
-
-      String path =
-        "xp-gains.combat.vanilla." + type.name();
-
-      if (!config.contains(path)) return;
-
-      xp = config.getDouble(path, 0);
+      xp = getConfiguredCombatXP(config, "vanilla", type.name());
     }
 
     if (xp > 0) {
       addXP(killer, "combat", xp);
     }
   }
+
+  static double getConfiguredCombatXP(
+    YamlConfiguration config, String category, String id
+  ) {
+    if (config == null || category == null || id == null) return 0;
+
+    Double xp = findConfiguredCombatXP(
+      config.getConfigurationSection("xp-gains.combat." + category), id
+    );
+    if (xp != null) return xp;
+
+    // Older README examples placed xp-gains under the combat skill section.
+    xp = findConfiguredCombatXP(
+      config.getConfigurationSection("combat.xp-gains.combat." + category), id
+    );
+    return xp == null ? 0 : xp;
+  }
+
+  private static Double findConfiguredCombatXP(
+    ConfigurationSection section, String id
+  ) {
+    if (section == null) return null;
+
+    for (String key : section.getKeys(false)) {
+      if (key.equalsIgnoreCase(id)) {
+        return section.getDouble(key, 0);
+      }
+    }
+    return null;
+  }
+
+  static double parseCombatXP(Object value) {
+    if (value == null) return 0;
+
+    try {
+      double xp = value instanceof Number number
+        ? number.doubleValue()
+        : Double.parseDouble(value.toString());
+      return Double.isFinite(xp) && xp > 0 ? xp : 0;
+    } catch (NumberFormatException exception) {
+      return 0;
+    }
+  }
+
   @EventHandler(ignoreCancelled = true)
   public void onFishCatch(PlayerFishEvent event) {
     if (event.getState() != PlayerFishEvent.State.CAUGHT_FISH) return;

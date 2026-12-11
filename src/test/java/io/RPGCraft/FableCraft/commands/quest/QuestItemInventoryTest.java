@@ -1,7 +1,5 @@
 package io.RPGCraft.FableCraft.commands.quest;
 
-import org.bukkit.Material;
-import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,25 +10,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class QuestItemInventoryTest {
   @Test
   void countsVanillaAndCustomMatchesTogether() {
-    ItemStack vanilla = new ItemStack(Material.DIAMOND, 2);
-    ItemStack custom = new ItemStack(Material.EMERALD, 3);
-    ItemStack unrelated = new ItemStack(Material.STICK, 8);
-    ItemStack[] contents = {vanilla, custom, unrelated};
+    TestItem vanilla = new TestItem("diamond", 2);
+    TestItem custom = new TestItem("emerald", 3);
+    TestItem unrelated = new TestItem("stick", 8);
+    TestItem[] contents = {vanilla, custom, unrelated};
 
-    int total = QuestItemInventory.countMatching(contents,
-      item -> item.getType() == Material.DIAMOND || item.getType() == Material.EMERALD);
+    int total = QuestItemInventory.countMatching(contents, QuestItemInventoryTest::matches,
+      TestItem::isAir, TestItem::getAmount);
 
     assertEquals(5, total);
   }
 
   @Test
   void removesRequiredAmountAcrossVanillaAndCustomMatches() {
-    ItemStack vanilla = new ItemStack(Material.DIAMOND, 2);
-    ItemStack custom = new ItemStack(Material.EMERALD, 3);
-    ItemStack[] contents = {vanilla, custom};
+    TestItem vanilla = new TestItem("diamond", 2);
+    TestItem custom = new TestItem("emerald", 3);
+    TestItem[] contents = {vanilla, custom};
 
-    boolean removed = QuestItemInventory.removeMatching(contents,
-      item -> item.getType() == Material.DIAMOND || item.getType() == Material.EMERALD, 4);
+    boolean removed = QuestItemInventory.removeMatching(contents, QuestItemInventoryTest::matches, 4,
+      TestItem::isAir, TestItem::getAmount, TestItem::setAmount);
 
     assertTrue(removed);
     assertNull(contents[0]);
@@ -39,15 +37,41 @@ class QuestItemInventoryTest {
 
   @Test
   void leavesInventoryUnchangedWhenCombinedAmountIsInsufficient() {
-    ItemStack vanilla = new ItemStack(Material.DIAMOND, 2);
-    ItemStack custom = new ItemStack(Material.EMERALD, 1);
-    ItemStack[] contents = {vanilla, custom};
+    TestItem vanilla = new TestItem("diamond", 2);
+    TestItem custom = new TestItem("emerald", 1);
+    TestItem[] contents = {vanilla, custom};
 
-    boolean removed = QuestItemInventory.removeMatching(contents,
-      item -> item.getType() == Material.DIAMOND || item.getType() == Material.EMERALD, 4);
+    boolean removed = QuestItemInventory.removeMatching(contents, QuestItemInventoryTest::matches, 4,
+      TestItem::isAir, TestItem::getAmount, TestItem::setAmount);
 
     assertFalse(removed);
     assertEquals(2, vanilla.getAmount());
     assertEquals(1, custom.getAmount());
+  }
+
+  private static boolean matches(TestItem item) {
+    return item.type.equals("diamond") || item.type.equals("emerald");
+  }
+
+  private static final class TestItem {
+    private final String type;
+    private int amount;
+
+    private TestItem(String type, int amount) {
+      this.type = type;
+      this.amount = amount;
+    }
+
+    private boolean isAir() {
+      return type.equals("air");
+    }
+
+    private int getAmount() {
+      return amount;
+    }
+
+    private void setAmount(int amount) {
+      this.amount = amount;
+    }
   }
 }

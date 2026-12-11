@@ -1,9 +1,11 @@
 package io.RPGCraft.FableCraft.commands.quest;
 
 import io.RPGCraft.FableCraft.RPGCraft;
+import io.RPGCraft.FableCraft.Utils.NumberUtils;
 import io.RPGCraft.FableCraft.Utils.skript.onQuestComplete;
 import io.RPGCraft.FableCraft.Utils.skript.onQuestStart;
 import io.RPGCraft.FableCraft.Utils.skript.onQuestUpdate;
+import io.RPGCraft.FableCraft.core.CustomItemRecipeUnlocks;
 import io.RPGCraft.FableCraft.core.Helpers.PDCHelper;
 import io.RPGCraft.FableCraft.core.Helpers.lootTableHelper;
 import io.RPGCraft.FableCraft.core.PlayerLevel.PlayerLevel;
@@ -46,6 +48,7 @@ import static io.RPGCraft.FableCraft.core.YAML.yamlGetter.getAllNodesInDB;
  *     quest1:                <- quest id, must be unique across ALL npcs
  *       name: ...
  *       order: 1             <- optional, default = position in the file
+ *       requires-quest: ...  <- optional quest id that must be completed first
  *       steps: ...
  *       reward: ...
  *     quest2:                <- starts when John is clicked after quest1 is completed
@@ -229,6 +232,37 @@ public class questManager {
     return readList("completed_quests", p);
   }
 
+  static boolean hasCompletedPrerequisite(Object requiredQuest, Collection<String> completedQuests) {
+    if (requiredQuest == null || requiredQuest.toString().isBlank()) return true;
+    return isQuestCompleted(requiredQuest.toString(), completedQuests);
+  }
+
+  static boolean isQuestCompleted(String quest, Collection<String> completedQuests) {
+    if (quest == null || quest.isBlank() || completedQuests == null) return false;
+
+    String normalizedQuest = normalizeId(quest);
+    for (String completedQuest : completedQuests) {
+      if (completedQuest != null && normalizeId(completedQuest).equals(normalizedQuest)) return true;
+    }
+    return false;
+  }
+
+  public static boolean meetsQuestPrerequisite(Player p, String quest) {
+    return hasCompletedPrerequisite(questOption(quest, "requires-quest"), getCompletedQuests(p));
+  }
+
+  private static void sendQuestPrerequisiteMessage(Player p, String quest) {
+    Object requiredQuest = questOption(quest, "requires-quest");
+    if (requiredQuest == null || requiredQuest.toString().isBlank()) return;
+
+    String requiredName = requiredQuest.toString();
+    Object configuredName = questOption(requiredName, "name");
+    if (configuredName != null) requiredName = configuredName.toString();
+    yamlGetter.sendMessage(p, "messages.quest.prerequisiteRequired",
+      "&cYou need to complete &e%quest% &cfirst to start this quest.",
+      Map.of("quest", requiredName));
+  }
+
   /** Selected quest for tracking, falling back to the first active quest. */
   public static String getSelectedQuest(Player p) {
     List<String> active = getActiveQuests(p);
@@ -267,6 +301,7 @@ public class questManager {
     if (normalized.equals(selected)) {
       if (active.isEmpty()) {
         PDCHelper.setPlayerPDC(SELECTED_QUEST_KEY, p, null);
+        Bukkit.getPluginManager().callEvent(new onQuestUpdate(p, normalized, null));
       } else {
         selectQuest(p, active.get(0));
       }
@@ -321,18 +356,23 @@ public class questManager {
   // Start / progress / finish
   // ------------------------------------------------------------------
 
-  public static void startQuest(Player p, String quest) {
+  public static boolean startQuest(Player p, String quest) {
     quest = normalizeId(quest);
 
     if (questPath(quest) == null) {
       Bukkit.getLogger().warning("[Quests] Tried to start unknown quest '" + quest + "'");
-      return;
+      return false;
     }
 
     List<String> active = getActiveQuests(p);
     if (active.contains(quest)) { // exact match, not substring ("quest1" vs "quest10")
       p.sendMessage(yamlGetter.getMessage("messages.error.questAlreadyStarted", null, true));
-      return;
+      return false;
+    }
+
+    if (!meetsQuestPrerequisite(p, quest)) {
+      sendQuestPrerequisiteMessage(p, quest);
+      return false;
     }
 
     active.add(quest);
@@ -346,6 +386,7 @@ public class questManager {
     p.sendMessage(yamlGetter.getMessage("messages.info.quests.start", p, true));
 
     Bukkit.getPluginManager().callEvent(new onQuestStart(p, quest));
+    return true;
   }
 
   /** Move to the next step, or finish the quest if that was the last one. */
@@ -393,10 +434,9 @@ public class questManager {
     if (rewards == null) rewards = questOption(quest, "reward");
 
     if (rewards instanceof String table) {
-      List<ItemStack> items = lootTableHelper.getLootTable(table);
-      if (items != null) {
-        for (ItemStack item : items) giveOrDrop(p, item);
-      }
+      lootTableHelper.LootTableDrops drops = lootTableHelper.getLootTableDrops(table);
+      for (ItemStack item : drops.items()) giveOrDrop(p, item);
+      if (drops.xp() > 0) giveExperienceReward(p, drops.xp());
     } else if (rewards instanceof List<?> list) {
       for (Object entry : list) giveReward(p, entry.toString());
     }
@@ -407,7 +447,7 @@ public class questManager {
     writeList("quests", p, active);
 
     List<String> done = getCompletedQuests(p);
-    if (!done.contains(quest)) {
+    if (!isQuestCompleted(quest, done)) {
       done.add(quest);
       writeList("completed_quests", p, done);
     }
@@ -620,8 +660,14 @@ public class questManager {
     for (String id : questsOf(npcKey)) {
       String quest = normalizeId(id);
 
-      if (done.contains(quest)) continue;
+      if (isQuestCompleted(quest, done)) continue;
       if (activeQuests.contains(quest)) return;
+
+      if (!meetsQuestPrerequisite(p, quest)) {
+        sendQuestPrerequisiteMessage(p, quest);
+        lockTalk(p, 0);
+        return;
+      }
 
       // Check level requirement before starting the quest
       if (!meetsLevelRequirement(p, quest)) {
@@ -693,7 +739,7 @@ public class questManager {
     List<String> active = getActiveQuests(p);
     for (String id : questsOf(npcKey)) {
       String quest = normalizeId(id);
-      if (completed.contains(quest)) continue;
+      if (isQuestCompleted(quest, completed)) continue;
       if (active.contains(quest)) return false;
       return quest.equals(offer.quest());
     }
@@ -704,7 +750,7 @@ public class questManager {
     String normalizedQuest = normalizeId(quest);
     if (getActiveQuests(p).contains(normalizedQuest)) return;
 
-    startQuest(p, quest);
+    if (!startQuest(p, quest)) return;
     if (!getActiveQuests(p).contains(normalizedQuest)) return;
     lockTalk(p, 0);
 
@@ -830,7 +876,12 @@ public class questManager {
 
     if (e.id().equalsIgnoreCase("money")) { // check this first
       addMoney(p, e.amount());
-      p.sendMessage(MM(yamlManager.getInstance().getFileConfig("messages").getString("messages.quest.rewardMoney", "").replace("%amount%", String.valueOf(e.amount()))));
+      p.sendMessage(MM(yamlManager.getInstance().getFileConfig("messages").getString("messages.quest.rewardMoney", "").replace("%amount%", NumberUtils.formatForDisplay(e.amount()))));
+      return;
+    }
+
+    if (isExperienceReward(e.id())) {
+      giveExperienceReward(p, e.amount());
       return;
     }
 
@@ -842,9 +893,22 @@ public class questManager {
     giveOrDrop(p, stack);
   }
 
+  static boolean isExperienceReward(String id) {
+    return id != null && id.equalsIgnoreCase("xp");
+  }
+
+  private static void giveExperienceReward(Player p, int amount) {
+    if (amount <= 0) return;
+    PlayerLevel.addRewardXP(p, amount);
+    yamlGetter.sendMessage(p, "messages.quest.rewardXP", "&aYou received &e%amount% XP&a!",
+      Map.of("amount", String.valueOf(amount)));
+  }
+
   /** addItem returns what didn't fit - drop it instead of silently losing it. */
   static void giveOrDrop(Player p, ItemStack item) {
+    ItemStack itemToUnlock = item.clone();
     Map<Integer, ItemStack> leftover = p.getInventory().addItem(item);
+    CustomItemRecipeUnlocks.discoverIfInInventory(p, itemToUnlock);
     Stats.refreshNextTick(p); //update stats
     for (ItemStack rest : leftover.values()) {
       p.getWorld().dropItemNaturally(p.getLocation(), rest);

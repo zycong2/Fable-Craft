@@ -1,6 +1,7 @@
 package io.RPGCraft.FableCraft.core.PlayerLevel;
 
 import io.RPGCraft.FableCraft.RPGCraft;
+import io.RPGCraft.FableCraft.Utils.NumberUtils;
 import io.RPGCraft.FableCraft.Utils.skript.onPlayerLevelUp;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
@@ -146,6 +147,18 @@ public final class PlayerLevel implements Listener {
     showXPBar(player, level, xp, maxLevel);
   }
 
+  /** Awards reward XP to the custom progression, or vanilla XP when it is disabled. */
+  public static void addRewardXP(Player player, double amount) {
+    if (player == null || amount <= 0) return;
+
+    YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
+    if (config.getBoolean("playerLevel.enabled", true)) {
+      addXP(player, amount);
+    } else {
+      player.giveExp((int) Math.round(amount));
+    }
+  }
+
   private static double calculateRequiredXP(int level) {
     YamlConfiguration config = yamlManager.getInstance().getFileConfig("config");
     double base = config.getDouble("playerLevel.base-xp", 100);
@@ -253,7 +266,7 @@ public final class PlayerLevel implements Listener {
 
     String title = yamlGetter.formatMessage("messages.playerLevel.bossbar.title", player, true, fallback,
       Map.of("level", level, "xp", format(xp), "required", format(required),
-        "max-level", maxLevel, "progress", (int) (progress * 100)));
+        "max-level", maxLevel, "progress", NumberUtils.formatDecimal(progress * 100)));
 
     BossBar bar = BARS.get(uuid);
 
@@ -301,8 +314,7 @@ public final class PlayerLevel implements Listener {
   // ------------------------------------------------------------------
 
   private static String format(double value) {
-    if (value == (long) value) return String.valueOf((long) value);
-    return String.format("%.1f", value);
+    return NumberUtils.formatDecimal(value);
   }
 
   private static BossBar.Color parseColor(String name) {

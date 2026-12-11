@@ -4,6 +4,8 @@ import io.RPGCraft.FableCraft.RPGCraft;
 import io.RPGCraft.FableCraft.Utils.commandHelper.CommandInterface;
 import io.RPGCraft.FableCraft.commands.NPC.NPChandler.setPDC;
 import io.RPGCraft.FableCraft.commands.mobs.mobs;
+import io.RPGCraft.FableCraft.core.CustomEnchantments;
+import io.RPGCraft.FableCraft.core.QuestWaypointManager;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import org.bukkit.Bukkit;
@@ -61,13 +63,6 @@ public class reload implements CommandInterface {
     }
 
     try {
-      // Rebuild custom items from the newly loaded YAML data.
-      manager.getCustomItems();
-
-      // Reinitialize systems that depend on configuration.
-      mobs.reloadSpawns();
-      setPDC.initializeNPCs();
-
       // Apply recipe configuration.
       if (yamlGetter.getConfig(
         "items.removeDefaultRecipes", null, false
@@ -76,6 +71,16 @@ public class reload implements CommandInterface {
       } else {
         Bukkit.resetRecipes();
       }
+
+      CustomEnchantments.loadEnchantments();
+
+      // Rebuild custom items and their recipes from the newly loaded YAML data.
+      manager.getCustomItems();
+
+      // Reinitialize systems that depend on configuration.
+      mobs.reloadSpawns();
+      setPDC.initializeNPCs();
+      QuestWaypointManager.refreshOnlinePlayers();
 
       sender.sendMessage(yamlGetter.getMessage("messages.reload.success", sender instanceof Player p ? p : null, true));
       Bukkit.getLogger().info(

@@ -1,7 +1,6 @@
 
 package io.RPGCraft.FableCraft.Utils.skript;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser;
@@ -11,13 +10,6 @@ import org.bukkit.Location;
 import org.bukkit.event.Event;
 
 public class customMob extends Effect {
-
-  static {
-    Skript.registerEffect(
-      customMob.class,
-      "spawn custom mob %string% at %location%"
-    );
-  }
 
   private Expression<String> name;
   private Expression<Location> location;
@@ -34,6 +26,7 @@ public class customMob extends Effect {
     mobs.getEntity(entityName, spawnLocation);
   }
 
+  @SuppressWarnings("unchecked")
   @Override
   public boolean init(
     Expression<?>[] expressions,

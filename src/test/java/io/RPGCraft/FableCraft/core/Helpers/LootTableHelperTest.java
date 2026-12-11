@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LootTableHelperTest {
@@ -31,5 +32,28 @@ class LootTableHelperTest {
     RPGCraft.DBFileConfiguration.put("lootTables", new ArrayList<>(List.of(config)));
 
     assertDoesNotThrow(() -> assertTrue(lootTableHelper.getLootTable("incomplete").isEmpty()));
+  }
+
+  @Test
+  void xpEntryProducesConfiguredPlayerLevelXpWithoutAnItem() {
+    YamlConfiguration config = new YamlConfiguration();
+    config.set("xpOnly.minItems", 1);
+    config.set("xpOnly.maxItems", 1);
+    config.set("xpOnly.items", List.of("xp:25:25:1"));
+    RPGCraft.DBFileConfiguration.put("lootTables", new ArrayList<>(List.of(config)));
+
+    lootTableHelper.LootTableDrops drops = lootTableHelper.getLootTableDrops("xpOnly");
+
+    assertEquals(25, drops.xp());
+    assertTrue(drops.items().isEmpty());
+  }
+
+  @Test
+  void lootEntriesKeepTheirConfiguredAmountRange() {
+    List<lootTableHelper.RolledLootEntry> rolls = lootTableHelper.rollLootEntries(
+      List.of(new lootTableHelper.LootEntry("DIAMOND", 3, 3, 1, null)), 1, 1);
+
+    assertEquals(1, rolls.size());
+    assertEquals(3, rolls.getFirst().amount());
   }
 }

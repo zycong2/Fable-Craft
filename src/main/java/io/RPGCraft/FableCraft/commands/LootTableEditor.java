@@ -37,6 +37,7 @@ public class LootTableEditor implements Listener {
   private static final int PAGE_SIZE = 36;
   private static final int MAX_TABLE_ITEMS = 10_000;
   private static final int MAX_STACK_AMOUNT = 64;
+  private static final int MAX_XP_AMOUNT = 10_000;
 
   private enum Mode { CREATE, SET_MIN, SET_MAX, ADD_ITEM, EDIT_ITEM }
 
@@ -106,7 +107,7 @@ public class LootTableEditor implements Listener {
       ItemMeta meta = item.getItemMeta();
       meta.displayName(MM("&f" + table.name()));
       meta.lore(List.of(
-        MM("&7Items: " + section.getStringList("items").size()),
+        MM("&7Entries: " + section.getStringList("items").size()),
         MM("&7Click to edit")
       ));
       item.setItemMeta(meta);
@@ -152,9 +153,9 @@ public class LootTableEditor implements Listener {
     int pageCount = lastPage + 1;
     inv.setItem(45, button(Material.SLIME_BALL, "&aMinimum drops: " + minItems, "&7Click to change"));
     inv.setItem(46, button(Material.MAGMA_CREAM, "&aMaximum drops: " + maxItems, "&7Click to change"));
-    inv.setItem(47, button(Material.EMERALD, "&aAdd item", "&7Enter id:min:max:weight in chat"));
+    inv.setItem(47, button(Material.EMERALD, "&aAdd entry", "&7Enter id:min:max:weight in chat", "&7Use xp for Player Level XP"));
     inv.setItem(48, button(Material.ARROW, "&eBack to loot tables", "&7Return to the list"));
-    inv.setItem(49, button(Material.PAPER, "&fLoot table items", "&7Click an item to edit it", "&7Type remove to delete an entry"));
+    inv.setItem(49, button(Material.PAPER, "&fLoot table entries", "&7Click an entry to edit it", "&7Type remove to delete an entry"));
     inv.setItem(50, button(Material.ARROW, "&aPrevious page", "&7Page " + (page + 1) + "/" + pageCount));
     inv.setItem(52, button(Material.ARROW, "&aNext page", "&7Page " + (page + 1) + "/" + pageCount));
     inv.setItem(53, button(Material.BARRIER, "&cDelete loot table", "&cClick twice to confirm"));
@@ -164,11 +165,12 @@ public class LootTableEditor implements Listener {
   private static ItemStack entryIcon(String entry) {
     String[] values = entry.split(":", -1);
     String id = values.length > 0 ? values[0] : "Invalid entry";
-    Material material = Material.matchMaterial(id);
+    boolean xpEntry = id.equalsIgnoreCase("xp");
+    Material material = xpEntry ? Material.EXPERIENCE_BOTTLE : Material.matchMaterial(id);
     int amount = parseIconAmount(values);
     ItemStack item = new ItemStack(material == null || material.isAir() ? Material.PAPER : material, amount);
     ItemMeta meta = item.getItemMeta();
-    meta.displayName(MM("&f" + id));
+    meta.displayName(MM(xpEntry ? "&aPlayer Level XP" : "&f" + id));
     meta.lore(List.of(
       MM("&7Min amount: " + valueOrQuestion(values, 1)),
       MM("&7Max amount: " + valueOrQuestion(values, 2)),
@@ -244,7 +246,7 @@ public class LootTableEditor implements Listener {
       case 46 -> startChat(player, new Session(Mode.SET_MAX, table, -1),
         "&eEnter a maximum drop count from 0 to " + MAX_TABLE_ITEMS + ".");
       case 47 -> startChat(player, new Session(Mode.ADD_ITEM, table, -1),
-        "&eEnter item as id:minAmount:maxAmount:weight. Example: DIAMOND:1:3:2");
+        "&eEnter as id:minAmount:maxAmount:weight. Example: DIAMOND:1:3:2 or xp:10:25:1");
       case 48 -> openList(player, 0);
       case 50 -> { if (editor.page > 0) openEditor(player, table, editor.page - 1); }
       case 52 -> {
@@ -269,7 +271,7 @@ public class LootTableEditor implements Listener {
         Integer itemIndex = editor.slotToItem.get(slot);
         if (itemIndex != null) {
           startChat(player, new Session(Mode.EDIT_ITEM, table, itemIndex),
-            "&eEnter id:minAmount:maxAmount:weight, or type remove to delete this item.");
+            "&eEnter id:minAmount:maxAmount:weight, or type remove to delete this entry.");
         }
       }
     }
@@ -391,7 +393,7 @@ public class LootTableEditor implements Listener {
 
     String[] values = input.split(":", -1);
     if (values.length != 4) {
-      player.sendMessage(MM("&cUse id:minAmount:maxAmount:weight, for example DIAMOND:1:3:2."));
+      player.sendMessage(MM("&cUse id:minAmount:maxAmount:weight, for example DIAMOND:1:3:2 or xp:10:25:1."));
       openEditor(player, table, 0);
       return;
     }
@@ -409,11 +411,14 @@ public class LootTableEditor implements Listener {
       return;
     }
 
-    Material material = Material.matchMaterial(id);
+    boolean xpEntry = id.equalsIgnoreCase("xp");
+    Material material = xpEntry ? null : Material.matchMaterial(id);
     if (material != null) id = material.name();
+    if (xpEntry) id = "xp";
+    int maxAllowedAmount = xpEntry ? MAX_XP_AMOUNT : MAX_STACK_AMOUNT;
     if (id.isBlank() || id.contains(" ") || !isValidItemId(id) || minAmount < 1
-      || maxAmount < minAmount || maxAmount > MAX_STACK_AMOUNT || weight < 1 || weight > 1_000) {
-      player.sendMessage(MM("&cUse a valid material or custom item ID, amounts 1-64, and weight 1-1000."));
+      || maxAmount < minAmount || maxAmount > maxAllowedAmount || weight < 1 || weight > 1_000) {
+      player.sendMessage(MM("&cUse a valid material/custom item or xp, amount 1-" + maxAllowedAmount + ", and weight 1-1000."));
       openEditor(player, table, 0);
       return;
     }
@@ -434,6 +439,7 @@ public class LootTableEditor implements Listener {
   }
 
   private static boolean isValidItemId(String id) {
+    if (id.equalsIgnoreCase("xp")) return true;
     Material material = Material.matchMaterial(id);
     if (material != null) return !material.isAir();
     List<Object> itemIds = yamlGetter.getAllNodesInDB("itemDB", "");

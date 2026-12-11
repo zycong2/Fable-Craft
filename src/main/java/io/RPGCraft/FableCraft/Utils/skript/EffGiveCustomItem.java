@@ -1,10 +1,10 @@
 package io.RPGCraft.FableCraft.Utils.skript;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser;
 import ch.njol.util.Kleenean;
+import io.RPGCraft.FableCraft.core.CustomItemRecipeUnlocks;
 import io.RPGCraft.FableCraft.core.YAML.yamlManager;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -15,13 +15,6 @@ import org.bukkit.inventory.ItemStack;
  * Usage: give custom item %string% to %player%
  */
 public class EffGiveCustomItem extends Effect {
-
-  static {
-    Skript.registerEffect(
-      EffGiveCustomItem.class,
-      "give custom item %string% to %player%"
-    );
-  }
 
   private Expression<String> itemName;
   private Expression<Player> player;
@@ -35,9 +28,12 @@ public class EffGiveCustomItem extends Effect {
     ItemStack item = yamlManager.getItem(name);
     if (item == null) return;
 
+    ItemStack itemToUnlock = item.clone();
     p.getInventory().addItem(item);
+    CustomItemRecipeUnlocks.discoverIfInInventory(p, itemToUnlock);
   }
 
+  @SuppressWarnings("unchecked")
   @Override
   public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, SkriptParser.ParseResult parseResult) {
     if (expressions.length > 0) {

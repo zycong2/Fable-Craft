@@ -388,6 +388,10 @@ public class questEvents implements Listener {
         if (oncePerPlayer && autoStarted.contains(questId))
           continue;
 
+        // A prerequisite can be completed later, so don't mark this auto-start as used yet.
+        if (!meetsQuestPrerequisite(p, questId))
+          continue;
+
         // Check level requirement
         if (!meetsLevelRequirement(p, questId)) {
           int minLevel = getMinLevel(questId);
@@ -398,7 +402,7 @@ public class questEvents implements Listener {
         // Don't start if already active or completed
         if (active.contains(questId))
           continue;
-        if (completed.contains(questId))
+        if (isQuestCompleted(questId, completed))
           continue;
 
         // Apply optional delay
@@ -409,16 +413,18 @@ public class questEvents implements Listener {
           final String q = questId;
           Bukkit.getScheduler().runTaskLater(RPGCraft.getPlugin(), () -> {
             if (p.isOnline() && !getActiveQuests(p).contains(q)) {
-              startQuest(p, q);
-              if (oncePerPlayer) markAutoStarted(p, q);
-              debug("auto-start (delayed): " + q + " for " + p.getName() + " (trigger: " + triggerType + ")");
+              if (startQuest(p, q)) {
+                if (oncePerPlayer) markAutoStarted(p, q);
+                debug("auto-start (delayed): " + q + " for " + p.getName() + " (trigger: " + triggerType + ")");
+              }
             }
           }, delay);
         } else {
-          startQuest(p, questId);
-          active.add(questId);
-          if (oncePerPlayer) markAutoStarted(p, questId, autoStarted);
-          debug("auto-start: " + questId + " for " + p.getName() + " (trigger: " + triggerType + ")");
+          if (startQuest(p, questId)) {
+            active.add(questId);
+            if (oncePerPlayer) markAutoStarted(p, questId, autoStarted);
+            debug("auto-start: " + questId + " for " + p.getName() + " (trigger: " + triggerType + ")");
+          }
         }
       }
     }

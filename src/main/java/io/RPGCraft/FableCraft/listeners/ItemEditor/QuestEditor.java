@@ -32,6 +32,7 @@ import static io.RPGCraft.FableCraft.RPGCraft.*;
  *         name: ...
  *         order: ...
  *         min-level: ...
+ *         requires-quest: ...
  *         steps:
  *           1:
  *             type: kill/get/talkToNPC
@@ -83,6 +84,7 @@ public class QuestEditor {
         int steps = questManager.getTotalSteps(qId);
         int minLevel = questsFile.getInt(fullPath + ".min-level", 0);
         int order = questsFile.getInt(fullPath + ".order", 0);
+        String requiredQuest = questsFile.getString(fullPath + ".requires-quest");
         boolean asksBeforeStart = questManager.shouldAskBeforeStart(qId);
 
         List<String> lore = new ArrayList<>();
@@ -91,6 +93,9 @@ public class QuestEditor {
         lore.add("&7Steps: &f" + steps);
         if (minLevel > 0) lore.add("&7Min Level: &f" + minLevel);
         if (order > 0) lore.add("&7Order: &f" + order);
+        if (requiredQuest != null && !requiredQuest.isBlank()) {
+          lore.add("&7Requires Quest: &f" + requiredQuest);
+        }
         lore.add("&7Start Confirmation: " + (asksBeforeStart ? "&aEnabled" : "&cDisabled"));
         lore.add("");
         lore.add("&eLeft-click to edit");
@@ -167,6 +172,7 @@ public class QuestEditor {
     int steps = questManager.getTotalSteps(qId);
     int minLevel = file.getInt(base + ".min-level", 0);
     int order = file.getInt(base + ".order", 0);
+    String requiredQuest = file.getString(base + ".requires-quest");
     boolean asksBeforeStart = questManager.shouldAskBeforeStart(qId);
 
     List<String> previewLore = new ArrayList<>();
@@ -175,6 +181,9 @@ public class QuestEditor {
     previewLore.add("&7Steps: &f" + steps);
     if (minLevel > 0) previewLore.add("&7Min Level: &f" + minLevel);
     if (order > 0) previewLore.add("&7Order: &f" + order);
+    if (requiredQuest != null && !requiredQuest.isBlank()) {
+      previewLore.add("&7Requires Quest: &f" + requiredQuest);
+    }
     previewLore.add("&7Start Confirmation: " + (asksBeforeStart ? "&aEnabled" : "&cDisabled"));
 
     gui.setItem(4, new GUIItem(Material.WRITABLE_BOOK)
@@ -212,6 +221,25 @@ public class QuestEditor {
           }
         })));
 
+    gui.setItem(13, button("&dPrevious Quest", Material.ENCHANTED_BOOK,
+      "Require another quest to be completed first; enter its ID or 'none' to remove.",
+      player -> startInput(player, "input.requiresQuestPrompt",
+        "Enter the prerequisite quest ID, or 'none' to remove:", npc, qId, "requires-quest",
+        (pl, n, q, in) -> {
+          String prerequisite = plaintext(in).trim();
+          if (prerequisite.isEmpty() || prerequisite.equalsIgnoreCase("none")) {
+            setAndReopen(pl, n, q, "requires-quest", null, "Quest prerequisite");
+          } else if (questManager.questPath(prerequisite) == null) {
+            sendQuestEditorMessage(pl, "invalidPrerequisite",
+              "&cNo quest exists with ID '%quest%'.", "quest", prerequisite);
+          } else if (questManager.questPath(prerequisite).equals(questManager.questPath(q))) {
+            sendQuestEditorMessage(pl, "invalidPrerequisite",
+              "&cA quest cannot require itself.", "quest", prerequisite);
+          } else {
+            setAndReopen(pl, n, q, "requires-quest", prerequisite, "Quest prerequisite");
+          }
+        })));
+
     gui.setItem(14, button("&eStart Confirmation", Material.OAK_SIGN,
       "Currently: " + (asksBeforeStart ? "&aAsk before starting" : "&cStart immediately") + ". Click to toggle.",
       player -> setAndReopen(player, npc, qId, "ask-before-start",
@@ -233,7 +261,7 @@ public class QuestEditor {
     gui.setItem(27, button("&6Rewards", Material.CHEST, "Set quest completion rewards.",
       player -> startListInput(player, "input.rewardsPrompt", "input.rewardsFormat", npc, qId, "reward", "Rewards",
         "Enter #ADD <reward>, #REMOVE <n>, #SET <n> <reward>, or #CLEAR",
-        "Enter rewards as ID:amount (e.g. DIAMOND:5, money:100)")));
+        "Enter rewards as ID:amount (e.g. DIAMOND:5, money:100, xp:250)")));
 
     // Row 4: Location (quest-level default)
     gui.setItem(36, button("&3Quest Location", Material.MAP, "Default location for steps without one.",

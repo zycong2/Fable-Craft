@@ -1,8 +1,6 @@
 package io.RPGCraft.FableCraft.Utils.skript;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Expression;
-import ch.njol.skript.lang.ExpressionType;
 import ch.njol.skript.lang.SkriptParser;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
@@ -15,15 +13,6 @@ import org.bukkit.event.Event;
  * Usage: player's party / the player's party
  */
 public class ExprPlayerParty extends SimpleExpression<String> {
-
-  static {
-    Skript.registerExpression(
-      ExprPlayerParty.class,
-      String.class,
-      ExpressionType.SIMPLE,
-      "(player's party|the player's party)"
-    );
-  }
 
   private Expression<Player> player;
 
@@ -53,6 +42,7 @@ public class ExprPlayerParty extends SimpleExpression<String> {
     return "player's party";
   }
 
+  @SuppressWarnings("unchecked")
   @Override
   public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, SkriptParser.ParseResult parseResult) {
     if (expressions.length > 0) {

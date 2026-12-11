@@ -1,8 +1,6 @@
 package io.RPGCraft.FableCraft.Utils.skript;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Expression;
-import ch.njol.skript.lang.ExpressionType;
 import ch.njol.skript.lang.SkriptParser;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
@@ -15,15 +13,6 @@ import org.bukkit.event.Event;
  * Usage: player's level / the player's level
  */
 public class ExprPlayerLevel extends SimpleExpression<Number> {
-
-  static {
-    Skript.registerExpression(
-      ExprPlayerLevel.class,
-      Number.class,
-      ExpressionType.SIMPLE,
-      "(player's level|the player's level)"
-    );
-  }
 
   private Expression<Player> player;
 
@@ -49,6 +38,7 @@ public class ExprPlayerLevel extends SimpleExpression<Number> {
     return "player's level";
   }
 
+  @SuppressWarnings("unchecked")
   @Override
   public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, SkriptParser.ParseResult parseResult) {
     if (expressions.length > 0) {

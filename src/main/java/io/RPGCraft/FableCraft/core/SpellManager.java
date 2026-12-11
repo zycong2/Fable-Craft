@@ -1,6 +1,7 @@
 package io.RPGCraft.FableCraft.core;
 
 import io.RPGCraft.FableCraft.RPGCraft;
+import io.RPGCraft.FableCraft.Utils.BukkitRegistryLookup;
 import io.RPGCraft.FableCraft.commands.mobs.mobs;
 import io.RPGCraft.FableCraft.core.Helpers.PDCHelper;
 import io.RPGCraft.FableCraft.core.YAML.yamlGetter;
@@ -152,11 +153,11 @@ public class SpellManager implements Listener {
         // Play cast sound if configured
         Object castSound = getPathInDB("spells", spellId + ".castSound");
         if (castSound != null) {
-            try {
-                Sound sound = Sound.valueOf(castSound.toString().toUpperCase());
-                p.getWorld().playSound(p.getLocation(), sound, 1.0f, 1.0f);
-            } catch (IllegalArgumentException e) {
+            Sound sound = BukkitRegistryLookup.sound(castSound.toString());
+            if (sound == null) {
                 Bukkit.getLogger().warning("Invalid cast sound: " + castSound);
+            } else {
+                p.getWorld().playSound(p.getLocation(), sound, 1.0f, 1.0f);
             }
         }
     }
@@ -324,40 +325,39 @@ public class SpellManager implements Listener {
         Object attributeObj = getPathInDB("spells", spellId + ".effects." + effectName + ".attribute");
         if (attributeObj == null) return;
 
-        try {
-            Attribute attribute = Attribute.valueOf(attributeObj.toString().toUpperCase());
-            AttributeInstance attrInstance = target.getAttribute(attribute);
-            if (attrInstance == null) return;
-
-            Object amountObj = getPathInDB("spells", spellId + ".effects." + effectName + ".amount");
-            double amount = amountObj != null ? (double) amountObj : 0;
-
-            Object durationObj = getPathInDB("spells", spellId + ".effects." + effectName + ".duration");
-            int durationTicks = durationObj != null ? (int) durationObj : 6000; // 5 minutes default
-
-            String modifierKey = "spell_" + spellId + "_" + UUID.randomUUID();
-            AttributeModifier modifier = new AttributeModifier(
-                NamespacedKey.minecraft(modifierKey),
-                amount,
-                AttributeModifier.Operation.ADD_NUMBER
-            );
-
-            attrInstance.addModifier(modifier);
-
-            // Remove modifier after duration
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    if (target.isValid()) {
-                        attrInstance.removeModifier(modifier);
-                    }
-                    this.cancel();
-                }
-            }.runTaskLater(RPGCraft.getPlugin(), durationTicks);
-
-        } catch (IllegalArgumentException e) {
+        Attribute attribute = BukkitRegistryLookup.attribute(attributeObj.toString());
+        if (attribute == null) {
             Bukkit.getLogger().warning("Invalid attribute: " + attributeObj);
+            return;
         }
+        AttributeInstance attrInstance = target.getAttribute(attribute);
+        if (attrInstance == null) return;
+
+        Object amountObj = getPathInDB("spells", spellId + ".effects." + effectName + ".amount");
+        double amount = amountObj != null ? (double) amountObj : 0;
+
+        Object durationObj = getPathInDB("spells", spellId + ".effects." + effectName + ".duration");
+        int durationTicks = durationObj != null ? (int) durationObj : 6000; // 5 minutes default
+
+        String modifierKey = "spell_" + spellId + "_" + UUID.randomUUID();
+        AttributeModifier modifier = new AttributeModifier(
+            NamespacedKey.minecraft(modifierKey),
+            amount,
+            AttributeModifier.Operation.ADD_NUMBER
+        );
+
+        attrInstance.addModifier(modifier);
+
+        // Remove modifier after duration
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (target.isValid()) {
+                    attrInstance.removeModifier(modifier);
+                }
+                this.cancel();
+            }
+        }.runTaskLater(RPGCraft.getPlugin(), durationTicks);
     }
 
     /**
@@ -449,19 +449,19 @@ public class SpellManager implements Listener {
         Object soundObj = getPathInDB("spells", spellId + ".effects." + effectName + ".sound");
         if (soundObj == null) return;
 
-        try {
-            Sound sound = Sound.valueOf(soundObj.toString().toUpperCase());
-
-            Object volumeObj = getPathInDB("spells", spellId + ".effects." + effectName + ".volume");
-            float volume = volumeObj != null ? ((Number) volumeObj).floatValue() : 1.0f;
-
-            Object pitchObj = getPathInDB("spells", spellId + ".effects." + effectName + ".pitch");
-            float pitch = pitchObj != null ? ((Number) pitchObj).floatValue() : 1.0f;
-
-            loc.getWorld().playSound(loc, sound, volume, pitch);
-        } catch (IllegalArgumentException e) {
+        Sound sound = BukkitRegistryLookup.sound(soundObj.toString());
+        if (sound == null) {
             Bukkit.getLogger().warning("Invalid sound: " + soundObj);
+            return;
         }
+
+        Object volumeObj = getPathInDB("spells", spellId + ".effects." + effectName + ".volume");
+        float volume = volumeObj != null ? ((Number) volumeObj).floatValue() : 1.0f;
+
+        Object pitchObj = getPathInDB("spells", spellId + ".effects." + effectName + ".pitch");
+        float pitch = pitchObj != null ? ((Number) pitchObj).floatValue() : 1.0f;
+
+        loc.getWorld().playSound(loc, sound, volume, pitch);
     }
 
     /**

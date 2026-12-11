@@ -42,11 +42,13 @@ public class autoMod {
     MiniMessage mm = MiniMessage.miniMessage();
     if (Boolean.valueOf(yamlManager.getFileConfig("Config").getString("autoMod.enabled"))) {
       String newMsg = msg;
-      List<String> bannedWords = (List) yamlManager.getInstance().getOption("config", "autoMod.bannedWords");
-      for (String msgWord : msg.split(" ")) {
-        for (String word : bannedWords) {
-          if (isSimilarMessage(msgWord, word)){
-            newMsg.replace(msgWord, "");
+      Object configuredBannedWords = yamlManager.getInstance().getOption("config", "autoMod.bannedWords");
+      if (configuredBannedWords instanceof List<?> bannedWords) {
+        for (String msgWord : msg.split(" ")) {
+          for (Object bannedWord : bannedWords) {
+            if (bannedWord instanceof String word && isSimilarMessage(msgWord, word)) {
+              newMsg.replace(msgWord, "");
+            }
           }
         }
       }

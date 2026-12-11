@@ -1,5 +1,6 @@
 package io.RPGCraft.FableCraft.Utils.Placeholders.PlaceholderAPI;
 
+import io.RPGCraft.FableCraft.Utils.NumberUtils;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -28,11 +29,11 @@ public class DefensePlaceholder extends PlaceholderExpansion {
     if(player.isOnline()){
       Player p = (Player) player;
       if (params.equalsIgnoreCase("current")) {
-        return getPlayerPDC("Defense", p);
+        return NumberUtils.formatForDisplay(getPlayerPDC("Defense", p));
       }else if(params.equalsIgnoreCase("FuckYou")) {
         return "FUCK YOU!!!!!";
       } else{
-        return getPlayerPDC("Defense", p);
+        return NumberUtils.formatForDisplay(getPlayerPDC("Defense", p));
       }
     }
     return "Player is not online";

@@ -1,8 +1,6 @@
 package io.RPGCraft.FableCraft.Utils.skript;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Expression;
-import ch.njol.skript.lang.ExpressionType;
 import ch.njol.skript.lang.SkriptParser;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
@@ -16,15 +14,6 @@ import static io.RPGCraft.FableCraft.core.Helpers.PDCHelper.getPlayerPDC;
  * Usage: player's stat "Health" / the player's stat "AttackDamage"
  */
 public class ExprPlayerStat extends SimpleExpression<Number> {
-
-  static {
-    Skript.registerExpression(
-      ExprPlayerStat.class,
-      Number.class,
-      ExpressionType.SIMPLE,
-      "(player's stat|the player's stat) %string%"
-    );
-  }
 
   private Expression<Player> player;
   private Expression<String> statName;
@@ -60,6 +49,7 @@ public class ExprPlayerStat extends SimpleExpression<Number> {
     return "player's stat " + statName.toString(event, debug);
   }
 
+  @SuppressWarnings("unchecked")
   @Override
   public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, SkriptParser.ParseResult parseResult) {
     if (expressions.length > 0) {

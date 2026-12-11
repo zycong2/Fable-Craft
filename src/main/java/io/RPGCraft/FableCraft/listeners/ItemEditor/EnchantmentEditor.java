@@ -16,6 +16,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -26,6 +27,14 @@ import static io.RPGCraft.FableCraft.RPGCraft.*;
  * Allows creating, editing, and deleting enchantment definitions via GUI.
  */
 public class EnchantmentEditor {
+  private static final Map<String, double[]> BUILT_IN_EFFECT_RANGES = Map.of(
+    "healPercent", new double[]{0, 1},
+    "speedBonus", new double[]{0, 10},
+    "chance", new double[]{0, 1},
+    "reflectedPercent", new double[]{0, 1},
+    "threshold", new double[]{0, 1},
+    "bonusDamage", new double[]{0, 1024}
+  );
 
   // ------------------------------------------------------------------
   // Browser GUI — list all enchantments
@@ -234,6 +243,7 @@ public class EnchantmentEditor {
             yamlManager.getInstance().setEditing(true);
             file.set(key + ".levels." + level + "." + prop, stored);
             yamlManager.getInstance().saveData();
+            CustomEnchantments.loadEnchantments();
             sendEditorMessage(pl, "level.updated", "&aLevel %level% property %property% set to %value%",
               "level", level, "property", prop, "value", stored);
             reopenLater(pl, key);
@@ -256,12 +266,111 @@ public class EnchantmentEditor {
             yamlManager.getInstance().setEditing(true);
             file.set(key + ".levels." + level + "." + prop, null);
             yamlManager.getInstance().saveData();
+            CustomEnchantments.loadEnchantments();
             sendEditorMessage(pl, "level.removed", "&aRemoved level %level% property %property%",
               "level", level, "property", prop);
             reopenLater(pl, key);
           } catch (NumberFormatException e) {
             sendEditorMessage(pl, "level.invalidNumber", "&cInvalid level number!");
           }
+        })));
+
+    gui.setItem(29, button("&6Built-in Effects", Material.BLAZE_POWDER,
+      "Edit effects: healing, haste, thorns, low-health damage. Ranges: ratios 0-1, speed 0-10, damage 0-1024.",
+      player -> startInput(player, "input.effectPrompt",
+        "Enter level, effect field, and value. Supported: healPercent, speedBonus, chance, reflectedPercent, threshold, bonusDamage.",
+        id, n -> "levels", (pl, key, in) -> {
+          String[] parts = plaintext(in).trim().split("\\s+", 3);
+          if (parts.length != 3) {
+            sendEditorMessage(pl, "effect.format", "&cFormat: <level> <effect> <value>");
+            sendEditorMessage(pl, "effect.example", "&7Example: 1 healPercent 0.05");
+            return;
+          }
+
+          int level = parseInt(parts[0], -1);
+          int maxLevel = file.getInt(key + ".maxLevel", 1);
+          if (level < 1 || level > maxLevel) {
+            sendEditorMessage(pl, "effect.invalidLevel", "&cLevel must be between 1 and %max%.", "max", maxLevel);
+            return;
+          }
+
+          String effect = canonicalEffectName(parts[1]);
+          if (effect == null) {
+            sendEditorMessage(pl, "effect.unknown", "&cUnknown built-in effect field.");
+            return;
+          }
+
+          double value;
+          try {
+            value = parseBuiltInEffectValue(effect, parts[2]);
+          } catch (IllegalArgumentException e) {
+            sendEditorMessage(pl, "effect.invalidValue", "&cInvalid value for %effect%.", "effect", effect);
+            return;
+          }
+
+          yamlManager.getInstance().setEditing(true);
+          file.set(key + ".levels." + level + "." + effect, value);
+          yamlManager.getInstance().saveData();
+          CustomEnchantments.loadEnchantments();
+          sendEditorMessage(pl, "effect.updated", "&aEffect %effect% updated for level %level%.",
+            "effect", effect, "level", level);
+          reopenLater(pl, key);
+        })));
+
+    gui.setItem(30, button("&dPotion Effect On Hit", Material.POTION,
+      "Apply a configurable status effect to the target when this enchantment hits.",
+      player -> startInput(player, "input.potionEffectPrompt",
+        "Enter <level> <effect> <durationTicks> <amplifier> <chance>; use <level> none to clear.", id, n -> "levels", (pl, key, in) -> {
+          String[] parts = plaintext(in).trim().split("\\s+");
+          int level = parts.length > 0 ? parseInt(parts[0], -1) : -1;
+          int maxLevel = file.getInt(key + ".maxLevel", 1);
+          if (level < 1 || level > maxLevel) {
+            sendEditorMessage(pl, "potionEffect.invalidLevel", "&cLevel must be between 1 and %max%.", "max", maxLevel);
+            return;
+          }
+
+          String levelPath = key + ".levels." + level + ".";
+          if (parts.length == 2 && parts[1].equalsIgnoreCase("none")) {
+            yamlManager.getInstance().setEditing(true);
+            file.set(levelPath + "potionEffect", null);
+            file.set(levelPath + "potionDuration", null);
+            file.set(levelPath + "potionAmplifier", null);
+            file.set(levelPath + "potionChance", null);
+            yamlManager.getInstance().saveData();
+            CustomEnchantments.loadEnchantments();
+            sendEditorMessage(pl, "potionEffect.removed", "&aPotion effect removed for level %level%.", "level", level);
+            reopenLater(pl, key);
+            return;
+          }
+
+          if (parts.length != 5) {
+            sendEditorMessage(pl, "potionEffect.format", "&cFormat: <level> <effect> <durationTicks> <amplifier> <chance>; use <level> none to clear.");
+            sendEditorMessage(pl, "potionEffect.example", "&7Example: 1 POISON 100 0 0.25");
+            return;
+          }
+
+          PotionEffectSettings settings;
+          try {
+            settings = parsePotionEffectSettings(parts[1], parts[2], parts[3], parts[4]);
+          } catch (IllegalArgumentException e) {
+            sendEditorMessage(pl, "potionEffect.invalidValue", "&cInvalid duration, amplifier, chance, or effect key.");
+            return;
+          }
+          if (CustomEnchantments.getPotionEffectType(settings.effectType()) == null) {
+            sendEditorMessage(pl, "potionEffect.unknown", "&cUnknown potion effect type: %effect%.", "effect", parts[1]);
+            return;
+          }
+
+          yamlManager.getInstance().setEditing(true);
+          file.set(levelPath + "potionEffect", settings.effectType());
+          file.set(levelPath + "potionDuration", settings.durationTicks());
+          file.set(levelPath + "potionAmplifier", settings.amplifier());
+          file.set(levelPath + "potionChance", settings.chance());
+          yamlManager.getInstance().saveData();
+          CustomEnchantments.loadEnchantments();
+          sendEditorMessage(pl, "potionEffect.updated", "&aPotion effect %effect% configured for level %level%.",
+            "effect", settings.effectType(), "level", level);
+          reopenLater(pl, key);
         })));
 
     // Back button
@@ -464,6 +573,60 @@ public class EnchantmentEditor {
     } catch (NumberFormatException e) {
       return fallback;
     }
+  }
+
+  static double parseBuiltInEffectValue(String effect, String input) {
+    String canonical = canonicalEffectName(effect);
+    if (canonical == null) throw new IllegalArgumentException("Unknown effect field");
+    if (input == null) throw new IllegalArgumentException("Effect value must be numeric");
+    double value;
+    try {
+      value = Double.parseDouble(input.trim());
+    } catch (NumberFormatException e) {
+      throw new IllegalArgumentException("Effect value must be numeric", e);
+    }
+    double[] range = BUILT_IN_EFFECT_RANGES.get(canonical);
+    if (!Double.isFinite(value) || value < range[0] || value > range[1]) {
+      throw new IllegalArgumentException("Effect value out of range");
+    }
+    return value;
+  }
+
+  private static String canonicalEffectName(String effect) {
+    if (effect == null) return null;
+    return BUILT_IN_EFFECT_RANGES.keySet().stream()
+      .filter(name -> name.equalsIgnoreCase(effect.trim()))
+      .findFirst()
+      .orElse(null);
+  }
+
+  static record PotionEffectSettings(String effectType, int durationTicks, int amplifier, double chance) { }
+
+  static PotionEffectSettings parsePotionEffectSettings(String effectType, String duration, String amplifier, String chance) {
+    if (effectType == null || duration == null || amplifier == null || chance == null) {
+      throw new IllegalArgumentException("Potion effect settings are required");
+    }
+    String normalizedType = effectType.trim().toLowerCase(Locale.ROOT);
+    if (!normalizedType.contains(":")) normalizedType = "minecraft:" + normalizedType;
+    if (!normalizedType.matches("[a-z0-9._-]+:[a-z0-9/._-]+")) {
+      throw new IllegalArgumentException("Invalid potion effect key");
+    }
+
+    int durationTicks;
+    int effectAmplifier;
+    double effectChance;
+    try {
+      durationTicks = Integer.parseInt(duration.trim());
+      effectAmplifier = Integer.parseInt(amplifier.trim());
+      effectChance = Double.parseDouble(chance.trim());
+    } catch (NumberFormatException e) {
+      throw new IllegalArgumentException("Invalid potion effect setting", e);
+    }
+    if (durationTicks < 1 || durationTicks > 72000 || effectAmplifier < 0 || effectAmplifier > 255
+      || !Double.isFinite(effectChance) || effectChance < 0 || effectChance > 1) {
+      throw new IllegalArgumentException("Potion effect setting is out of range");
+    }
+    return new PotionEffectSettings(normalizedType, durationTicks, effectAmplifier, effectChance);
   }
 
   private static YamlConfiguration getDefaultDB(String db) {

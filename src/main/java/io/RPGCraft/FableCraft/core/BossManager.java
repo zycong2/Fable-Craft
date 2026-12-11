@@ -116,7 +116,7 @@ public class BossManager implements Listener {
     );
 
     // Timer
-    durationTicks = def.health / 2 * 20; // rough estimate
+    durationTicks = Math.round(def.health * 10); // rough estimate
     timerTask = new BukkitRunnable() {
       @Override
       public void run() {
